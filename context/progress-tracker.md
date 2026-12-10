@@ -9,11 +9,28 @@ change, make sure you index each meaningful change.
 
 ## Current Goal
 
-- Feature spec 02: editor chrome — COMPLETE.
+- Feature spec 03: Clerk auth — COMPLETE.
   Awaiting next spec.
 
 ## Completed
 
+- Auth left panel polish (`app/(auth)/layout.tsx`):
+  larger Geist Sans type scale (4xl headline, lg
+  tagline, lg/base feature title + description),
+  content block centered in the panel, compact brand
+  logo at top and static copyright at bottom.
+  Feature list stays text-only per spec 03.
+- `context/feature-specs/03-auth.md` — Clerk wired
+  end to end: `ClerkProvider` (bundled `@clerk/ui` +
+  `dark` theme + CSS-var overrides) in root layout;
+  `app/(auth)/` two-panel sign-in/sign-up pages;
+  `proxy.ts` protects all routes except the public
+  auth paths from env vars; `/` redirects authed →
+  `/editor`, unauthed → `/sign-in`; `UserButton` in
+  editor navbar right section. Editor mount
+  (`editor-shell` + `app/editor/*`) restored as the
+  post-auth destination. `instant = false` on `/`;
+  Suspense around Clerk components for prerendering.
 - `context/feature-specs/02-editor.md` —
   `components/editor/editor-navbar.tsx` (h-14 top bar,
   left/center/right slots, PanelLeftOpen/Close toggle)
@@ -66,6 +83,15 @@ change, make sure you index each meaningful change.
   + `tw-animate-css` + `shadcn/tailwind.css`), NOT the
   classic Radix setup — do not hand-write Radix-based
   components.
+- Clerk v7: `ClerkProvider` takes `ui` (bundled UI
+  from `@clerk/ui`) + `appearance.theme/variables`;
+  route protection lives in root `proxy.ts` via
+  `clerkMiddleware` + `createRouteMatcher` (Next 16
+  renamed middleware → proxy).
+- `cacheComponents: true`: pages touching runtime data
+  (auth(), usePathname in Clerk components) need
+  `instant = false` (blocking route) or a `<Suspense>`
+  boundary — otherwise prerender fails at build.
 
 ## Session Notes
 

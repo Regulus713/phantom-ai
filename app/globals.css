@@ -130,6 +130,9 @@
     --sidebar-accent-foreground: var(--text-primary);
     --sidebar-border: var(--border-default);
     --sidebar-ring: var(--accent-primary);
+
+    --clerk-font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+    --clerk-font-family-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
 }
 
 @layer base {
