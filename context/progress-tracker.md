@@ -1,7 +1,7 @@
 # Progress Tracker
 
 Update this file after every meaningful implementation
-change.
+change, make sure you index each meaningful change.
 
 ## Current Phase
 
@@ -9,11 +9,20 @@ change.
 
 ## Current Goal
 
-- Feature spec 01: design system and UI primitives —
-  COMPLETE. Awaiting next spec.
+- Feature spec 02: editor chrome — COMPLETE.
+  Awaiting next spec.
 
 ## Completed
 
+- `context/feature-specs/02-editor.md` —
+  `components/editor/editor-navbar.tsx` (h-14 top bar,
+  left/center/right slots, PanelLeftOpen/Close toggle)
+  and `components/editor/project-sidebar.tsx` (fixed
+  floating overlay, slide-in, Projects header, My
+  Projects/Shared tabs with empty states, New Project
+  button). Dialog pattern ready via generated
+  `components/ui/dialog.tsx` (title/description/footer
+  slots on dark tokens).
 - `context/feature-specs/01-design-system.md` —
   shadcn/ui initialized (`components.json`, base-nova
   style on `@base-ui/react`), components added:
