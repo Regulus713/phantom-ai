@@ -1,88 +1,155 @@
 "use client"
 
-import { FolderOpen, Plus, Share2, X } from "lucide-react"
+import * as React from "react"
+import { Pencil, Plus, Trash2, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs"
+import { useProjectDialogs } from "@/hooks/use-project-dialogs"
+import {
+  MOCK_PROJECTS,
+  MOCK_SHARED_PROJECTS,
+  type MockProject,
+} from "@/lib/mock-projects"
 import { cn } from "@/lib/utils"
+
+import { ProjectDialogs } from "./project-dialogs"
 
 interface ProjectSidebarProps {
   isOpen: boolean
   onClose: () => void
-  className?: string
 }
 
-function SidebarEmptyState({
-  icon: Icon,
-  message,
-}: {
-  icon: React.ComponentType<{ className?: string }>
-  message: string
-}) {
+function SidebarEmptyState({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex h-full min-h-40 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-surface-border">
-      <Icon className="size-8 text-copy-faint" />
-      <p className="text-sm text-copy-muted">{message}</p>
+    <div className="flex h-full items-center justify-center text-center">
+      <p className="text-xs text-copy-muted">{children}</p>
     </div>
   )
 }
 
-function ProjectSidebar({ isOpen, onClose, className }: ProjectSidebarProps) {
+interface ProjectItemProps {
+  project: MockProject
+  owned?: boolean
+  onRename: (project: MockProject) => void
+  onDelete: (project: MockProject) => void
+}
+
+function ProjectItem({ project, owned, onRename, onDelete }: ProjectItemProps) {
   return (
-    <aside
-      aria-hidden={!isOpen}
-      className={cn(
-        "fixed bottom-4 left-4 top-16 z-40 flex w-80 flex-col overflow-hidden rounded-2xl border border-surface-border bg-surface/90 shadow-2xl backdrop-blur-md transition-[transform,visibility] duration-200 ease-out",
-        isOpen
-          ? "visible translate-x-0"
-          : "invisible -translate-x-[calc(100%+1rem)]",
-        className
+    <div className="group/item flex items-center gap-1 rounded-lg px-2 py-1.5 hover:bg-subtle">
+      <span className="min-w-0 flex-1 truncate text-sm text-copy-primary">
+        {project.name}
+      </span>
+      {owned && (
+        <div className="flex items-center gap-0.5 md:opacity-0 md:transition-opacity md:group-hover/item:opacity-100">
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`Rename ${project.name}`}
+            onClick={() => onRename(project)}
+          >
+            <Pencil className="size-3.5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`Delete ${project.name}`}
+            onClick={() => onDelete(project)}
+          >
+            <Trash2 className="size-3.5" />
+          </Button>
+        </div>
       )}
-    >
-      <div className="flex items-center justify-between border-b border-surface-border px-4 py-3">
-        <h2 className="text-sm font-medium text-copy-primary">Projects</h2>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          onClick={onClose}
-          aria-label="Close sidebar"
-        >
-          <X className="size-4" />
-        </Button>
-      </div>
+    </div>
+  )
+}
 
-      <Tabs defaultValue="my-projects" className="min-h-0 flex-1 gap-3 p-4">
-        <TabsList className="w-full">
-          <TabsTrigger value="my-projects" className="flex-1">
-            My Projects
-          </TabsTrigger>
-          <TabsTrigger value="shared" className="flex-1">
-            Shared
-          </TabsTrigger>
-        </TabsList>
-        <TabsContent value="my-projects" className="flex-1">
-          <SidebarEmptyState
-            icon={FolderOpen}
-            message="No projects yet"
-          />
-        </TabsContent>
-        <TabsContent value="shared" className="flex-1">
-          <SidebarEmptyState
-            icon={Share2}
-            message="Nothing shared with you"
-          />
-        </TabsContent>
-      </Tabs>
+function ProjectSidebar({ isOpen, onClose }: ProjectSidebarProps) {
+  const dialogs = useProjectDialogs()
 
-      <div className="border-t border-surface-border p-4">
-        <Button className="w-full">
-          <Plus className="size-5" />
-          New Project
-        </Button>
+  const items = (
+    projects: MockProject[],
+    owned: boolean,
+    empty: string,
+  ) =>
+    projects.length === 0 ? (
+      <SidebarEmptyState>{empty}</SidebarEmptyState>
+    ) : (
+      <div className="flex flex-col gap-0.5">
+        {projects.map((project) => (
+          <ProjectItem
+            key={project.id}
+            project={project}
+            owned={owned}
+            onRename={dialogs.openRename}
+            onDelete={dialogs.openDelete}
+          />
+        ))}
       </div>
-    </aside>
+    )
+
+  return (
+    <>
+      <div
+        className={cn(
+          "fixed inset-0 z-30 bg-black/50 transition-opacity md:hidden",
+          isOpen ? "opacity-100" : "pointer-events-none opacity-0"
+        )}
+        onClick={onClose}
+        aria-hidden
+      />
+      <aside
+        className={cn(
+          "fixed top-16 bottom-4 left-4 z-40 flex w-80 flex-col overflow-hidden rounded-xl border border-surface-border bg-surface transition-transform duration-150 ease-out",
+          isOpen ? "translate-x-0" : "-translate-x-[calc(100%+1.25rem)]"
+        )}
+      >
+        <div className="flex items-center justify-between px-4 py-3">
+          <h2 className="text-sm font-semibold text-copy-primary">Projects</h2>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={onClose}
+            aria-label="Close projects panel"
+          >
+            <X className="size-4" />
+          </Button>
+        </div>
+        <Tabs defaultValue="mine" className="flex min-h-0 flex-1 flex-col">
+          <TabsList className="mx-4 w-auto">
+            <TabsTrigger value="mine">My Projects</TabsTrigger>
+            <TabsTrigger value="shared">Shared</TabsTrigger>
+          </TabsList>
+          <ScrollArea className="min-h-0 flex-1 px-2 pb-2">
+            <TabsContent value="mine" className="mt-1">
+              {items(MOCK_PROJECTS, true, "You haven't created any projects yet.")}
+            </TabsContent>
+            <TabsContent value="shared" className="mt-1">
+              {items(
+                MOCK_SHARED_PROJECTS,
+                false,
+                "No projects shared with you yet.",
+              )}
+            </TabsContent>
+          </ScrollArea>
+        </Tabs>
+        <div className="border-t border-surface-border p-4">
+          <Button className="w-full" onClick={dialogs.openCreate}>
+            <Plus className="size-5" />
+            New Project
+          </Button>
+        </div>
+      </aside>
+      <ProjectDialogs dialogs={dialogs} />
+    </>
   )
 }
 
 export { ProjectSidebar }
-export type { ProjectSidebarProps }
