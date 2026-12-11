@@ -2,10 +2,22 @@
 
 import * as React from "react"
 
+import type { Project } from "@/generated/prisma/client"
+
 import { EditorNavbar } from "./editor-navbar"
 import { ProjectSidebar } from "./project-sidebar"
 
-function EditorShell({ children }: { children: React.ReactNode }) {
+interface EditorShellProps {
+  children: React.ReactNode
+  ownedProjects: Project[]
+  sharedProjects: Project[]
+}
+
+function EditorShell({
+  children,
+  ownedProjects,
+  sharedProjects,
+}: EditorShellProps) {
   const [sidebarOpen, setSidebarOpen] = React.useState(false)
 
   return (
@@ -18,6 +30,8 @@ function EditorShell({ children }: { children: React.ReactNode }) {
       <ProjectSidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        ownedProjects={ownedProjects}
+        sharedProjects={sharedProjects}
       />
     </div>
   )

@@ -11,10 +11,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import type { ProjectDialogs } from "@/hooks/use-project-dialogs"
+import { ProjectActions } from "@/hooks/use-project-actions"
 
-function ProjectDialogs({ dialogs }: { dialogs: ProjectDialogs }) {
-  const { dialog, target, name, setName, slug, error, loading, close, submit } =
+function ProjectDialogs({ dialogs }: { dialogs: ProjectActions }) {
+  const { dialog, target, name, setName, roomId, error, loading, close, submit } =
     dialogs
 
   const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -48,10 +48,8 @@ function ProjectDialogs({ dialogs }: { dialogs: ProjectDialogs }) {
             />
             {nameError}
             <p className="text-xs text-copy-muted">
-              Slug:{" "}
-              <span className="font-mono text-copy-secondary">
-                {slug || "my-project"}
-              </span>
+              Room ID:{" "}
+              <span className="font-mono text-copy-secondary">{roomId}</span>
             </p>
           </form>
           <DialogFooter>
