@@ -1,7 +1,11 @@
 # Progress Tracker
 
 Update this file after every meaningful implementation
-change, make sure you index each meaningful change.
+change, make sure you index and number each meaningful change.
+
+for current phase, use the current feature spec as reference.
+
+for current goal, give a description of what needs to be done.
 
 ## Current Phase
 
@@ -9,11 +13,58 @@ change, make sure you index each meaningful change.
 
 ## Current Goal
 
-- Feature spec 03: Clerk auth — COMPLETE.
+- Feature spec 04: project dialogs — COMPLETE.
   Awaiting next spec.
 
 ## Completed
 
+- Slug/name validation: `use-project-dialogs` now
+  exposes `error` + derived `slug`; create/rename
+  `submit` blocks empty names (sets error, doesn't
+  close), submit buttons disable while
+  `loading || !name.trim()`, inputs get
+  `aria-invalid` + `text-error` message; typing or
+  reopening clears the error. Delete unaffected.
+- Slug preview fallback fix (`lib/slug.ts`): names
+  with zero slug-safe chars now produce a
+  deterministic `project-<hash>` slug instead of the
+  misleading `my-project` placeholder; also strips
+  diacritics (Café→cafe). Empty input still falls
+  back to the `my-project` placeholder.
+- Input text color fix: generated `Input` has no
+  text-color class → added base-layer rule
+  `input,textarea,select { color: var(--text-primary) }`
+  in `globals.css` + explicit `text-copy-primary` on
+  dialog Inputs in `project-dialogs.tsx`.
+- Sidebar tabs full-width fix: `TabsList` gets
+  `w-auto` (overrides generated `w-fit`) so the
+  My Projects/Shared group stretches edge to edge
+  within the panel margins; `flex-1` triggers split
+  it evenly.
+- Dialog title color fix: all three `DialogTitle`s in
+  `project-dialogs.tsx` get explicit
+  `text-copy-primary` (#f0f0f4) instead of relying on
+  inherited `text-popover-foreground`.
+- Editor home centering fix: `editor-shell.tsx` root
+  uses `h-dvh` (definite viewport height) so
+  `main flex-1` gets a resolvable height and
+  `EditorHome`'s `h-full` + items/justify-center
+  truly centers all elements vertically/horizontally.
+- `context/feature-specs/04-project-dialogs.md` —
+  `components/editor/editor-home.tsx` (centered
+  heading/desc/New Project → Create dialog) mounted
+  at `/editor`. `hooks/use-project-dialogs.ts` owns
+  dialog+form+loading state (instantiated per trigger
+  site: home + sidebar). `components/editor/
+  project-dialogs.tsx` renders Create (name input +
+  live `lib/slug.ts` slugify preview), Rename
+  (prefilled, autofocus, Enter submits, name in
+  description), Delete (destructive confirm, no
+  input). Sidebar lists mock projects from
+  `lib/mock-projects.ts` — owned rows get hover/tap
+  Pencil+Trash2 actions, shared rows get none; mobile
+  adds z-30 scrim that closes on tap. No
+  API/persistence.
 - Auth left panel polish (`app/(auth)/layout.tsx`):
   larger Geist Sans type scale (4xl headline, lg
   tagline, lg/base feature title + description),
