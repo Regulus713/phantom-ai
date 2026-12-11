@@ -20,6 +20,11 @@ change, make sure you index each meaningful change.
   content block centered in the panel, compact brand
   logo at top and static copyright at bottom.
   Feature list stays text-only per spec 03.
+- Auth form scaled 15% (`lib/auth-appearance.ts`,
+  passed as `appearance` to `SignIn`/`SignUp`): Clerk
+  `fontSize` 0.8125→0.934375rem, `spacing` 1→1.15rem,
+  `cardBox` width 25→28.75rem. Scoped to auth pages
+  so `UserButton` menus keep default sizing.
 - `context/feature-specs/03-auth.md` — Clerk wired
   end to end: `ClerkProvider` (bundled `@clerk/ui` +
   `dark` theme + CSS-var overrides) in root layout;
