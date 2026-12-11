@@ -13,10 +13,40 @@ for current goal, give a description of what needs to be done.
 
 ## Current Goal
 
-- Feature spec 05: Prisma data layer — COMPLETE.
+- Feature spec 07: wire editor home — COMPLETE.
   Awaiting next spec.
 
 ## Completed
+
+- `context/feature-specs/07-wire-editor-home.md` —
+  `lib/projects.ts` (listOwnedProjects +
+  listSharedProjects by collaborator email) is the
+  data helper; `app/editor/layout.tsx` (server,
+  `instant = false`) fetches both lists via auth +
+  currentUser email and passes them through
+  `EditorShell` → `ProjectSidebar` props — no client
+  fetch on load. `hooks/use-project-actions.ts`
+  supersedes `use-project-dialogs` (deleted, along
+  with `lib/mock-projects.ts`): dialog/name/error/
+  loading state + real mutations — POST with
+  client-generated `roomId = slug-suffix` as the
+  project `id` (kept aligned with the future
+  Liveblocks room), navigates to `/editor/[id]`;
+  PATCH then `router.refresh()`; DELETE redirects to
+  `/editor` when the deleted project is the active
+  workspace else refresh. POST API extended to
+  accept optional `id`; GET reuses the helper.
+  Create dialog previews the Room ID.
+
+- `context/feature-specs/06-project-apis.md` —
+  `app/api/projects/route.ts` (GET list ordered
+  desc by createdAt; POST create, name defaults to
+  "Untitled Project", cuid ids from schema) and
+  `app/api/projects/[projectId]/route.ts` (PATCH
+  rename, DELETE 204). `auth()` supplies ownerId;
+  401 unauthenticated, 404 missing project, 403
+  non-owner mutation, 400 empty name. `RouteContext`
+  typed params; backend only, no UI wiring.
 
 - `context/feature-specs/05-prisma.md` —
   `prisma/models/project.prisma` holds

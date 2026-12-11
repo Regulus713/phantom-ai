@@ -3,12 +3,12 @@
 import { Plus } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { useProjectDialogs } from "@/hooks/use-project-dialogs"
+import { useProjectActions } from "@/hooks/use-project-actions"
 
 import { ProjectDialogs } from "./project-dialogs"
 
 function EditorHome() {
-  const dialogs = useProjectDialogs()
+  const dialogs = useProjectActions()
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">

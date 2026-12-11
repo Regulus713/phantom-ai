@@ -11,12 +11,8 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs"
-import { useProjectDialogs } from "@/hooks/use-project-dialogs"
-import {
-  MOCK_PROJECTS,
-  MOCK_SHARED_PROJECTS,
-  type MockProject,
-} from "@/lib/mock-projects"
+import type { Project } from "@/generated/prisma/client"
+import { useProjectActions } from "@/hooks/use-project-actions"
 import { cn } from "@/lib/utils"
 
 import { ProjectDialogs } from "./project-dialogs"
@@ -24,6 +20,8 @@ import { ProjectDialogs } from "./project-dialogs"
 interface ProjectSidebarProps {
   isOpen: boolean
   onClose: () => void
+  ownedProjects: Project[]
+  sharedProjects: Project[]
 }
 
 function SidebarEmptyState({ children }: { children: React.ReactNode }) {
@@ -35,10 +33,10 @@ function SidebarEmptyState({ children }: { children: React.ReactNode }) {
 }
 
 interface ProjectItemProps {
-  project: MockProject
+  project: Project
   owned?: boolean
-  onRename: (project: MockProject) => void
-  onDelete: (project: MockProject) => void
+  onRename: (project: Project) => void
+  onDelete: (project: Project) => void
 }
 
 function ProjectItem({ project, owned, onRename, onDelete }: ProjectItemProps) {
@@ -71,14 +69,15 @@ function ProjectItem({ project, owned, onRename, onDelete }: ProjectItemProps) {
   )
 }
 
-function ProjectSidebar({ isOpen, onClose }: ProjectSidebarProps) {
-  const dialogs = useProjectDialogs()
+function ProjectSidebar({
+  isOpen,
+  onClose,
+  ownedProjects,
+  sharedProjects,
+}: ProjectSidebarProps) {
+  const dialogs = useProjectActions()
 
-  const items = (
-    projects: MockProject[],
-    owned: boolean,
-    empty: string,
-  ) =>
+  const items = (projects: Project[], owned: boolean, empty: string) =>
     projects.length === 0 ? (
       <SidebarEmptyState>{empty}</SidebarEmptyState>
     ) : (
@@ -129,11 +128,11 @@ function ProjectSidebar({ isOpen, onClose }: ProjectSidebarProps) {
           </TabsList>
           <ScrollArea className="min-h-0 flex-1 px-2 pb-2">
             <TabsContent value="mine" className="mt-1">
-              {items(MOCK_PROJECTS, true, "You haven't created any projects yet.")}
+              {items(ownedProjects, true, "You haven't created any projects yet.")}
             </TabsContent>
             <TabsContent value="shared" className="mt-1">
               {items(
-                MOCK_SHARED_PROJECTS,
+                sharedProjects,
                 false,
                 "No projects shared with you yet.",
               )}
