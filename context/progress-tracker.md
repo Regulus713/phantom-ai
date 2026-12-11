@@ -13,10 +13,29 @@ for current goal, give a description of what needs to be done.
 
 ## Current Goal
 
-- Feature spec 04: project dialogs — COMPLETE.
+- Feature spec 05: Prisma data layer — COMPLETE.
   Awaiting next spec.
 
 ## Completed
+
+- `context/feature-specs/05-prisma.md` —
+  `prisma/models/project.prisma` holds
+  generator + datasource + `Project` (cuid id,
+  ownerId→Clerk, name, description?, status
+  DRAFT/ARCHIVED default DRAFT, canvasJsonPath?,
+  timestamps, @@index ownerId + createdAt) and
+  `ProjectCollaborator` (cascade delete, email,
+  createdAt, @@unique projectId+email, @@index email
+  + projectId/createdAt). `prisma.config.ts` loads
+  `.env.local` via dotenv + points schema at
+  `prisma/models`. `lib/prisma.ts` cached
+  `globalThis` singleton branches: `prisma+postgres://`
+  → `accelerateUrl`, else `PrismaPg` adapter.
+  Migration `init` applied to db.prisma.io; client
+  generated to `generated/prisma` (gitignored).
+  Removed scaffold `prisma/schema.prisma` +
+  `prisma7.config.ts` (dup datasource, wrong env
+  file).
 
 - Slug/name validation: `use-project-dialogs` now
   exposes `error` + derived `slug`; create/rename
@@ -148,6 +167,14 @@ for current goal, give a description of what needs to be done.
   (auth(), usePathname in Clerk components) need
   `instant = false` (blocking route) or a `<Suspense>`
   boundary — otherwise prerender fails at build.
+- Prisma 7: `url` is REMOVED from schema datasource —
+  connection strings live in `prisma.config.ts`
+  (`datasource.url`) for migrate and in
+  `new PrismaClient({adapter|accelerateUrl})` for
+  runtime. `.env` is not auto-loaded — config must
+  `dotenv.config({path:".env.local"})`. `prisma-client`
+  generator outputs TS into the repo (ours:
+  `generated/prisma`, gitignored).
 
 ## Session Notes
 
