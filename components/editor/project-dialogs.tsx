@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
-import type { ProjectActions } from "@/hooks/use-project-actions"
+import { ProjectActions } from "@/hooks/use-project-actions"
 
 function ProjectDialogs({ dialogs }: { dialogs: ProjectActions }) {
   const { dialog, target, name, setName, roomId, error, loading, close, submit } =
