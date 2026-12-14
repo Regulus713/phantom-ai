@@ -15,8 +15,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import type { Project } from "@/generated/prisma/client"
-import { useCollaborators } from "@/hooks/use-collaborators"
-import { cn } from "@/lib/utils"
+import { useProjectMembers } from "@/hooks/use-project-members"
 
 interface ShareDialogProps {
   project: Project
@@ -26,8 +25,8 @@ interface ShareDialogProps {
 }
 
 function ShareDialog({ project, isOwner, open, onOpenChange }: ShareDialogProps) {
-  const { collaborators, loading, pending, error, invite, remove } =
-    useCollaborators(project.id, open)
+  const { members, loading, pending, error, invite, remove } =
+    useProjectMembers(project.id, open)
   const [email, setEmail] = React.useState("")
   const [copied, setCopied] = React.useState(false)
   const copyTimer = React.useRef<number | null>(null)
@@ -128,21 +127,21 @@ function ShareDialog({ project, isOwner, open, onOpenChange }: ShareDialogProps)
             </p>
             {loading ? (
               <p className="py-2 text-xs text-copy-muted">Loading…</p>
-            ) : collaborators.length === 0 ? (
+            ) : members.length === 0 ? (
               <p className="py-2 text-xs text-copy-muted">
                 No collaborators yet.
               </p>
             ) : (
               <ScrollArea className="max-h-56">
                 <div className="flex flex-col gap-1">
-                  {collaborators.map((collaborator) => (
+                  {members.map((member) => (
                     <div
-                      key={collaborator.id}
+                      key={member.id}
                       className="flex items-center gap-3 rounded-lg py-1.5 pr-1"
                     >
-                      {collaborator.imageUrl ? (
+                      {member.imageUrl ? (
                         <Image
-                          src={collaborator.imageUrl}
+                          src={member.imageUrl}
                           alt=""
                           width={28}
                           height={28}
@@ -150,36 +149,37 @@ function ShareDialog({ project, isOwner, open, onOpenChange }: ShareDialogProps)
                         />
                       ) : (
                         <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-subtle text-xs text-copy-secondary">
-                          {collaborator.email[0].toUpperCase()}
+                          {(member.name || member.email || "?")[0].toUpperCase()}
                         </div>
                       )}
                       <div className="min-w-0 flex-1">
-                        {collaborator.name && (
-                          <p className="truncate text-sm text-copy-primary">
-                            {collaborator.name}
+                        <p className="truncate text-sm text-copy-primary">
+                          {member.name ||
+                            member.email ||
+                            "Project owner"}
+                        </p>
+                        {member.name && member.email && (
+                          <p className="truncate text-xs text-copy-muted">
+                            {member.email}
                           </p>
                         )}
-                        <p
-                          className={cn(
-                            "truncate",
-                            collaborator.name
-                              ? "text-xs text-copy-muted"
-                              : "text-sm text-copy-primary"
-                          )}
-                        >
-                          {collaborator.email}
-                        </p>
                       </div>
-                      {isOwner && (
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={`Remove ${collaborator.email}`}
-                          disabled={pending}
-                          onClick={() => void remove(collaborator.id)}
-                        >
-                          <Trash2 className="size-3.5" />
-                        </Button>
+                      {member.role === "owner" ? (
+                        <span className="rounded-full bg-subtle px-2 py-0.5 text-xs text-copy-secondary">
+                          Owner
+                        </span>
+                      ) : (
+                        isOwner && (
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={`Remove ${member.email}`}
+                            disabled={pending}
+                            onClick={() => void remove(member.id)}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        )
                       )}
                     </div>
                   ))}

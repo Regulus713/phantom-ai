@@ -1,4 +1,4 @@
-import { enrichCollaborators, listCollaborators } from "@/lib/collaborators";
+import { enrichCollaborators, listProjectMembers } from "@/lib/collaborators";
 import { prisma } from "@/lib/prisma";
 import { getAccessibleProject, getCurrentIdentity } from "@/lib/project-access";
 
@@ -17,9 +17,9 @@ export async function GET(
     return Response.json({ error: "Not found" }, { status: 404 });
   }
 
-  const collaborators = await listCollaborators(projectId);
+  const members = await listProjectMembers(project);
 
-  return Response.json({ collaborators });
+  return Response.json({ members });
 }
 
 export async function POST(
