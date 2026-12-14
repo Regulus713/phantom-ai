@@ -1,7 +1,7 @@
-import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 
 import { EditorShell } from "@/components/editor/editor-shell";
+import { getCurrentIdentity } from "@/lib/project-access";
 import { listOwnedProjects, listSharedProjects } from "@/lib/projects";
 
 export const instant = false;
@@ -9,17 +9,14 @@ export const instant = false;
 export default async function EditorLayout({
   children,
 }: LayoutProps<"/editor">) {
-  const { userId } = await auth();
-  if (!userId) {
+  const identity = await getCurrentIdentity();
+  if (!identity) {
     redirect("/sign-in");
   }
 
-  const user = await currentUser();
-  const email = user?.primaryEmailAddress?.emailAddress ?? "";
-
   const [ownedProjects, sharedProjects] = await Promise.all([
-    listOwnedProjects(userId),
-    listSharedProjects(email),
+    listOwnedProjects(identity.userId),
+    listSharedProjects(identity.email),
   ]);
 
   return (
