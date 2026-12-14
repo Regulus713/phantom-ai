@@ -82,6 +82,7 @@ export function useProjectActions() {
           return;
         }
         close();
+        router.refresh();
         router.push(`/editor/${roomId}`);
         return;
       }
@@ -117,10 +118,9 @@ export function useProjectActions() {
           ? pathname.split("/")[2]
           : null;
         close();
+        router.refresh();
         if (activeId === target.id) {
           router.push("/editor");
-        } else {
-          router.refresh();
         }
       }
     } finally {

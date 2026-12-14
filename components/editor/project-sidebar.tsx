@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from "react"
+import Link from "next/link"
 import { Pencil, Plus, Trash2, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -22,6 +23,7 @@ interface ProjectSidebarProps {
   onClose: () => void
   ownedProjects: Project[]
   sharedProjects: Project[]
+  activeProjectId?: string | null
 }
 
 function SidebarEmptyState({ children }: { children: React.ReactNode }) {
@@ -35,16 +37,43 @@ function SidebarEmptyState({ children }: { children: React.ReactNode }) {
 interface ProjectItemProps {
   project: Project
   owned?: boolean
+  isActive?: boolean
+  onNavigate: () => void
   onRename: (project: Project) => void
   onDelete: (project: Project) => void
 }
 
-function ProjectItem({ project, owned, onRename, onDelete }: ProjectItemProps) {
+function ProjectItem({
+  project,
+  owned,
+  isActive,
+  onNavigate,
+  onRename,
+  onDelete,
+}: ProjectItemProps) {
   return (
-    <div className="group/item flex items-center gap-1 rounded-lg px-2 py-1.5 hover:bg-subtle">
-      <span className="min-w-0 flex-1 truncate text-sm text-copy-primary">
-        {project.name}
-      </span>
+    <div
+      className={cn(
+        "group/item flex items-center gap-1 rounded-lg pr-1 hover:bg-subtle",
+        isActive && "bg-subtle"
+      )}
+    >
+      <Link
+        href={`/editor/${project.id}`}
+        aria-current={isActive ? "page" : undefined}
+        onClick={onNavigate}
+        className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pl-2"
+      >
+        <span
+          className={cn(
+            "size-1.5 shrink-0 rounded-full",
+            isActive ? "bg-brand" : "bg-transparent"
+          )}
+        />
+        <span className="min-w-0 flex-1 truncate text-sm text-copy-primary">
+          {project.name}
+        </span>
+      </Link>
       {owned && (
         <div className="flex items-center gap-0.5 md:opacity-0 md:transition-opacity md:group-hover/item:opacity-100">
           <Button
@@ -74,8 +103,15 @@ function ProjectSidebar({
   onClose,
   ownedProjects,
   sharedProjects,
+  activeProjectId,
 }: ProjectSidebarProps) {
   const dialogs = useProjectActions()
+
+  const handleNavigate = () => {
+    if (window.matchMedia("(max-width: 767px)").matches) {
+      onClose()
+    }
+  }
 
   const items = (projects: Project[], owned: boolean, empty: string) =>
     projects.length === 0 ? (
@@ -87,6 +123,8 @@ function ProjectSidebar({
             key={project.id}
             project={project}
             owned={owned}
+            isActive={project.id === activeProjectId}
+            onNavigate={handleNavigate}
             onRename={dialogs.openRename}
             onDelete={dialogs.openDelete}
           />

@@ -13,10 +13,87 @@ for current goal, give a description of what needs to be done.
 
 ## Current Goal
 
-- Feature spec 07: wire editor home — COMPLETE.
+- Feature spec 09: share dialog — COMPLETE.
   Awaiting next spec.
 
 ## Completed
+
+- `context/feature-specs/09-share-dialog.md` —
+  `app/api/projects/[projectId]/collaborators/route.ts`
+  (GET list for owner-or-collaborator via
+  `getAccessibleProject` → 404; POST invite — owner
+  only, email trimmed/lowercased, 400 invalid, 400
+  self-invite, 403 non-owner, 409 duplicate, 201
+  enriched row) and `.../[collaboratorId]/route.ts`
+  (DELETE — owner only, row must belong to project,
+  204). `lib/collaborators.ts` returns
+  `CollaboratorView { id, email, name, imageUrl }`:
+  `enrichCollaborators` batch-lookups emails via
+  `clerkClient().users.getUserList({emailAddress})`
+  (exact lowercase match against `emailAddresses`),
+  falls back to email-only on miss or Clerk failure.
+  `components/editor/share-dialog.tsx` — copy-link row
+  (origin computed at render + `suppressHydrationWarning`,
+  `Copied!` for 2s via `window.setTimeout` ref), owner-
+  only invite form, "People with access" list (28px
+  `next/image` avatar via `img.clerk.com`
+  remotePatterns, else initial fallback; Trash2 remove
+  for owners), ScrollArea capped, server error text.
+  `hooks/use-collaborators.ts` fetches when `open`,
+  derived `loading` (no sync setState in effects —
+  react-hooks lint), invite/remove mutate local list.
+  `EditorShell` derives `isOwner` from `useAuth` +
+  `activeProject.ownerId`, wires Share → dialog for
+  both roles (collaborators get read-only). Identity
+  email lowercased in `getCurrentIdentity`. No local
+  user table.
+
+- Sidebar project navigation (`project-sidebar.tsx`):
+  each `ProjectItem` name+dot area is now a
+  `next/link` to `/editor/[id]` (native pointer
+  cursor, `aria-current` moved onto the link), with
+  rename/delete buttons kept as siblings — no nested
+  interactives. `useSelectedLayoutSegment` in
+  `EditorShell` picks up the new room instantly, so
+  navbar name/actions and the active highlight update
+  without refresh. Selecting a project closes the
+  sidebar on mobile only (`max-width: 767px`
+  matchMedia) so the scrim+overlay don't cover the
+  workspace; desktop stays open for quick switching.
+
+- Stale layout fix (`use-project-actions.ts`): shared
+  `app/editor/layout.tsx` isn't refetched on
+  `router.push` (partial rendering reuses its RSC
+  output), so a newly created project was missing from
+  the navbar/sidebar until manual reload. `submit` now
+  calls `router.refresh()` before `router.push()` on
+  create — and before navigating to `/editor` after
+  deleting the active project — invalidating the router
+  cache so the next navigation refetches the layout
+  with fresh project lists.
+
+- `context/feature-specs/08-editor-workspace-shell.md` —
+  `app/editor/[roomId]/page.tsx` (server,
+  `instant = false`) awaits `params`, redirects
+  unauthenticated → `/sign-in`, resolves the project
+  via `lib/project-access.ts` (`getCurrentIdentity` →
+  Clerk userId + primary email; `getAccessibleProject`
+  → owner match or `ProjectCollaborator` email match,
+  null for missing/unauthorized) and renders
+  `components/editor/access-denied.tsx` (centered Lock
+  icon + message + link back to `/editor`) when null.
+  `app/editor/layout.tsx` now reuses
+  `getCurrentIdentity`. `EditorShell` reads the child
+  segment via `useSelectedLayoutSegment` — on room
+  routes it fills navbar `center`/`right` (project
+  name, Share button, PanelRight AI toggle), mounts
+  `components/editor/ai-sidebar.tsx` (right slide-over
+  placeholder, open by default), and passes
+  `activeProjectId` to `ProjectSidebar` (active row:
+  `bg-subtle` + `bg-brand` dot + `aria-current`).
+  Page body is a `bg-base` canvas placeholder with
+  the project name + coming-soon message. No canvas,
+  Liveblocks, AI chat, or share behavior yet.
 
 - `context/feature-specs/07-wire-editor-home.md` —
   `lib/projects.ts` (listOwnedProjects +
