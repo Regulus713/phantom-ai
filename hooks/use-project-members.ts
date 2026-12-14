@@ -2,16 +2,14 @@
 
 import { useEffect, useState } from "react";
 
-import type { CollaboratorView } from "@/lib/collaborators";
+import type { MemberView } from "@/lib/collaborators";
 
-export function useCollaborators(projectId: string, enabled: boolean) {
-  const [collaborators, setCollaborators] = useState<
-    CollaboratorView[] | undefined
-  >(undefined);
+export function useProjectMembers(projectId: string, enabled: boolean) {
+  const [members, setMembers] = useState<MemberView[] | undefined>(undefined);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loading = enabled && collaborators === undefined;
+  const loading = enabled && members === undefined;
 
   useEffect(() => {
     if (!enabled) {
@@ -21,19 +19,19 @@ export function useCollaborators(projectId: string, enabled: boolean) {
     void fetch(`/api/projects/${projectId}/collaborators`)
       .then(async (res) => {
         const body = (await res.json().catch(() => null)) as {
-          collaborators?: CollaboratorView[];
+          members?: MemberView[];
         } | null;
         if (!res.ok) {
           throw new Error();
         }
         if (!cancelled) {
-          setCollaborators(body?.collaborators ?? []);
+          setMembers(body?.members ?? []);
           setError(null);
         }
       })
       .catch(() => {
         if (!cancelled) {
-          setCollaborators([]);
+          setMembers([]);
           setError("Could not load collaborators.");
         }
       });
@@ -52,7 +50,7 @@ export function useCollaborators(projectId: string, enabled: boolean) {
         body: JSON.stringify({ email }),
       });
       const body = (await res.json().catch(() => null)) as {
-        collaborator?: CollaboratorView;
+        collaborator?: MemberView;
         error?: string;
       } | null;
       if (!res.ok) {
@@ -61,7 +59,7 @@ export function useCollaborators(projectId: string, enabled: boolean) {
       }
       const collaborator = body?.collaborator;
       if (collaborator) {
-        setCollaborators((list) => [...(list ?? []), collaborator]);
+        setMembers((list) => [...(list ?? []), collaborator]);
       }
       return true;
     } finally {
@@ -81,10 +79,8 @@ export function useCollaborators(projectId: string, enabled: boolean) {
         setError("Could not remove collaborator.");
         return;
       }
-      setCollaborators((list) =>
-        (list ?? []).filter(
-          (collaborator) => collaborator.id !== collaboratorId
-        )
+      setMembers((list) =>
+        (list ?? []).filter((member) => member.id !== collaboratorId)
       );
     } finally {
       setPending(false);
@@ -92,7 +88,7 @@ export function useCollaborators(projectId: string, enabled: boolean) {
   };
 
   return {
-    collaborators: collaborators ?? [],
+    members: members ?? [],
     loading,
     pending,
     error,

@@ -27,21 +27,27 @@ for current goal, give a description of what needs to be done.
   enriched row) and `.../[collaboratorId]/route.ts`
   (DELETE — owner only, row must belong to project,
   204). `lib/collaborators.ts` returns
-  `CollaboratorView { id, email, name, imageUrl }`:
+  `MemberView { id, email, name, imageUrl, role }`:
+  `listProjectMembers` resolves the owner via
+  `clerk.users.getUser(ownerId)` and prepends it
+  (`role:"owner"`, fallback "Project owner"), then
   `enrichCollaborators` batch-lookups emails via
-  `clerkClient().users.getUserList({emailAddress})`
-  (exact lowercase match against `emailAddresses`),
-  falls back to email-only on miss or Clerk failure.
+  `clerk.users.getUserList({emailAddress})` (exact
+  lowercase match against `emailAddresses`; fallback
+  email-only on miss or Clerk failure).
   `components/editor/share-dialog.tsx` — copy-link row
   (origin computed at render + `suppressHydrationWarning`,
   `Copied!` for 2s via `window.setTimeout` ref), owner-
   only invite form, "People with access" list (28px
   `next/image` avatar via `img.clerk.com`
-  remotePatterns, else initial fallback; Trash2 remove
-  for owners), ScrollArea capped, server error text.
-  `hooks/use-collaborators.ts` fetches when `open`,
-  derived `loading` (no sync setState in effects —
-  react-hooks lint), invite/remove mutate local list.
+  remotePatterns, else initial fallback; owner row
+  shows an "Owner" pill instead of remove; Trash2
+  remove for collaborators when owner), ScrollArea
+  capped, server error text.
+  `hooks/use-project-members.ts` fetches `{ members }`
+  when `open`, derived `loading` (no sync setState in
+  effects — react-hooks lint), invite/remove mutate
+  local list.
   `EditorShell` derives `isOwner` from `useAuth` +
   `activeProject.ownerId`, wires Share → dialog for
   both roles (collaborators get read-only). Identity
