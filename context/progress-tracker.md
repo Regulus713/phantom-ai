@@ -13,10 +13,85 @@ for current goal, give a description of what needs to be done.
 
 ## Current Goal
 
-- Feature spec 09: share dialog — COMPLETE.
+- Feature spec 12: shape panel — COMPLETE.
   Awaiting next spec.
 
 ## Completed
+
+- `context/feature-specs/12-shape-panel.md` —
+  `components/editor/shape-panel.tsx`: floating pill
+  toolbar (`Panel position="bottom-center"`, rounded-
+  full border bg-surface/90 backdrop-blur) with 6
+  draggable ghost-icon buttons (Square, Diamond,
+  Circle, Pill, Database, Hexagon) writing
+  `ShapeDragPayload {shape, width, height}` to
+  `SHAPE_DRAG_MIME` drag data. `types/canvas.ts` adds
+  `DEFAULT_NODE_SIZES` (rect 160×80, diamond 180×180,
+  circle 96×96, pill 160×64, cylinder 140×96, hexagon
+  160×96). `canvas-flow.tsx`: `ReactFlowProvider` →
+  inner `Flow` gets `useReactFlow().screenToFlowPosition`;
+  `dragover` (preventDefault + move) / `drop` reads +
+  validates payload via `NODE_SHAPES`/`number` guards,
+  `onNodesChange([{type:"add", item}])` a `canvasNode`
+  at flow position — empty label, `DEFAULT_NODE_COLOR`,
+  dragged shape, `width`/`height` from payload, id
+  `${shape}-${Date.now()}-${counter}`. Basic renderer
+  `components/editor/canvas-node.tsx`: bordered
+  rect (bg/text from `data.color` inline), centered
+  truncated label; shape-specific SVGs deferred.
+
+- Fix: `/api/liveblocks-auth` returned 500 (Liveblocks
+  422 "Must update at least one field") because
+  `upsertRoom` was called with `update: {}`. Now uses
+  `getOrCreateRoom(roomId, { defaultAccesses: [] })`.
+- `context/feature-specs/11-base-canvas.md` —
+  `app/editor/[roomId]/page.tsx` stays server-side;
+  placeholder replaced by `components/editor/canvas.tsx`
+  (client): `CanvasErrorBoundary` (class → WifiOff
+  fallback + Reload) → `LiveblocksProvider
+  authEndpoint="/api/liveblocks-auth"` →
+  `RoomProvider id={roomId}` `initialPresence
+  {cursor:null, isThinking:false}` →
+  `ClientSideSuspense` (LoaderCircle fallback) →
+  `components/editor/canvas-flow.tsx`:
+  `useLiveblocksFlow<CanvasNode,CanvasEdge>
+  ({suspense:true, nodes/edges initial:[]})` →
+  synced nodes/edges/onNodesChange/onEdgesChange/
+  onConnect/onDelete into `ReactFlow` with
+  `ConnectionMode.Loose`, `fitView`,
+  `colorMode="dark"`, `MiniMap` (CSS-var colors),
+  `Background` Dots; `@xyflow/react/dist/style.css`
+  imported in the flow file. `types/canvas.ts` —
+  `NODE_SHAPES` (6), `NODE_COLORS` (8 fill/text
+  pairs per ui-context), `DEFAULT_NODE_COLOR`,
+  `CanvasNodeData {label,color,shape}` →
+  `CanvasNode`/`CanvasEdge` ("canvasNode"/"canvasEdge").
+  No controls, custom renderers, persistence, or AI.
+
+- `context/feature-specs/10-liveblocks-setup.md` —
+  `liveblocks.config.ts` (root) declares global
+  `Liveblocks` interface: `Presence { cursor: {x,y}
+  | null, isThinking }`, `UserMeta { id, info {
+  name, avatar, color } }` (v3 declaration-merging,
+  no createRoomContext needed). `lib/liveblocks.ts` —
+  `getLiveblocks()` lazy `globalThis` singleton
+  (must not evaluate at module scope: page-data
+  collection imports it during build and the secret
+  env isn't set) + `getUserColor(userId)` stable
+  hash → 8-color palette (canvas text colors).
+  `app/api/liveblocks-auth/route.ts` POST:
+  `getCurrentIdentity` → 401, `{room}` body → 400,
+  `getAccessibleProject` → 403; `upsertRoom` with
+  `create: { defaultAccesses: [] }` (private room,
+  create-only-if-needed, no-op on existing);
+  `prepareSession(userId, { userInfo: {name ←
+  fullName/username/email, avatar ← imageUrl,
+  color ← getUserColor} })` + `allow(roomId,
+  ["*:write"])` + `authorize()` → passthrough
+  `{status, body}`. Project id = room id.
+  Installed `@liveblocks/node@^3.25.2` — spec said
+  all packages installed but the server SDK was
+  missing (client/react/react-flow/react-ui only).
 
 - `context/feature-specs/09-share-dialog.md` —
   `app/api/projects/[projectId]/collaborators/route.ts`

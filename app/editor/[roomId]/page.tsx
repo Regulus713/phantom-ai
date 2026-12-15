@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { AccessDenied } from "@/components/editor/access-denied";
+import { Canvas } from "@/components/editor/canvas";
 import {
   getAccessibleProject,
   getCurrentIdentity,
@@ -23,16 +24,5 @@ export default async function EditorRoomPage({
     return <AccessDenied />;
   }
 
-  return (
-    <div className="flex h-full items-center justify-center bg-base">
-      <div className="flex max-w-sm flex-col items-center gap-2 px-6 text-center">
-        <h1 className="text-xl font-semibold text-copy-primary">
-          {project.name}
-        </h1>
-        <p className="text-sm text-copy-muted">
-          The shared canvas will live here. Canvas editing is coming soon.
-        </p>
-      </div>
-    </div>
-  );
+  return <Canvas roomId={project.id} />;
 }
