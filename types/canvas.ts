@@ -29,6 +29,26 @@ export const NODE_COLORS: NodeColor[] = [
 
 export const DEFAULT_NODE_COLOR = NODE_COLORS[0];
 
+export const DEFAULT_NODE_SIZES: Record<
+  NodeShape,
+  { width: number; height: number }
+> = {
+  rectangle: { width: 160, height: 80 },
+  diamond: { width: 180, height: 180 },
+  circle: { width: 96, height: 96 },
+  pill: { width: 160, height: 64 },
+  cylinder: { width: 140, height: 96 },
+  hexagon: { width: 160, height: 96 },
+};
+
+export const SHAPE_DRAG_MIME = "application/x-phantom-shape";
+
+export interface ShapeDragPayload {
+  shape: NodeShape;
+  width: number;
+  height: number;
+}
+
 export interface CanvasNodeData extends Record<string, unknown> {
   label: string;
   color: NodeColor;

@@ -13,10 +13,32 @@ for current goal, give a description of what needs to be done.
 
 ## Current Goal
 
-- Feature spec 11: base canvas — COMPLETE.
+- Feature spec 12: shape panel — COMPLETE.
   Awaiting next spec.
 
 ## Completed
+
+- `context/feature-specs/12-shape-panel.md` —
+  `components/editor/shape-panel.tsx`: floating pill
+  toolbar (`Panel position="bottom-center"`, rounded-
+  full border bg-surface/90 backdrop-blur) with 6
+  draggable ghost-icon buttons (Square, Diamond,
+  Circle, Pill, Database, Hexagon) writing
+  `ShapeDragPayload {shape, width, height}` to
+  `SHAPE_DRAG_MIME` drag data. `types/canvas.ts` adds
+  `DEFAULT_NODE_SIZES` (rect 160×80, diamond 180×180,
+  circle 96×96, pill 160×64, cylinder 140×96, hexagon
+  160×96). `canvas-flow.tsx`: `ReactFlowProvider` →
+  inner `Flow` gets `useReactFlow().screenToFlowPosition`;
+  `dragover` (preventDefault + move) / `drop` reads +
+  validates payload via `NODE_SHAPES`/`number` guards,
+  `onNodesChange([{type:"add", item}])` a `canvasNode`
+  at flow position — empty label, `DEFAULT_NODE_COLOR`,
+  dragged shape, `width`/`height` from payload, id
+  `${shape}-${Date.now()}-${counter}`. Basic renderer
+  `components/editor/canvas-node.tsx`: bordered
+  rect (bg/text from `data.color` inline), centered
+  truncated label; shape-specific SVGs deferred.
 
 - Fix: `/api/liveblocks-auth` returned 500 (Liveblocks
   422 "Must update at least one field") because
