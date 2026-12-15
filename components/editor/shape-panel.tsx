@@ -39,9 +39,13 @@ function ShapePanel() {
 
   const onDragStart =
     (shape: NodeShapeValue) => (event: React.DragEvent<HTMLButtonElement>) => {
+      const { width, height } = DEFAULT_NODE_SIZES[shape]
       const payload: ShapeDragPayload = {
         shape,
-        ...DEFAULT_NODE_SIZES[shape],
+        width,
+        height,
+        offsetX: width / 2,
+        offsetY: height / 2,
       }
       event.dataTransfer.setData(SHAPE_DRAG_MIME, JSON.stringify(payload))
       event.dataTransfer.effectAllowed = "move"
@@ -50,8 +54,8 @@ function ShapePanel() {
       if (preview) {
         event.dataTransfer.setDragImage(
           preview,
-          payload.width / 2,
-          payload.height / 2
+          payload.offsetX,
+          payload.offsetY
         )
       }
     }

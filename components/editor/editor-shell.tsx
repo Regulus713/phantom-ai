@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button"
 import { AiSidebar } from "./ai-sidebar"
 import { EditorNavbar } from "./editor-navbar"
 import { ProjectSidebar } from "./project-sidebar"
+import { SaveButton } from "./save-button"
 import { ShareDialog } from "./share-dialog"
 import { applyCanvasTemplate } from "./starter-templates"
 import { StarterTemplatesModal } from "./starter-templates-modal"
@@ -50,6 +51,7 @@ function EditorShell({
       <EditorNavbar
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen((open) => !open)}
+        showUserButton={!segment}
         center={
           activeProject ? (
             <span className="truncate text-sm font-medium text-copy-primary">
@@ -60,6 +62,7 @@ function EditorShell({
         right={
           activeProject ? (
             <>
+              <SaveButton />
               <Button
                 variant="outline"
                 size="sm"

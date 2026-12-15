@@ -13,10 +13,78 @@ for current goal, give a description of what needs to be done.
 
 ## Current Goal
 
-- Feature spec 19: presence avatars + cursors —
-  COMPLETE. Awaiting next spec.
+- current-issues.md fixes — COMPLETE.
+  Awaiting next spec.
 
 ## Completed
+
+- `context/current-issues.md` —
+  Save button: `components/editor/save-button.tsx`
+  (replaces `save-status-indicator.tsx`, deleted)
+  in navbar right slot — renders only inside
+  `activeProject` gate → canvas rooms only, never
+  editor home. Labels: "Save" → "Saving..."
+  (disabled) → "Saved"/"Error" for 2s → "Save".
+  Click dispatches `CANVAS_SAVE_NOW_EVENT`;
+  `use-canvas-autosave` now exposes a shared
+  `save()` (latest nodes/edges via refs), listens
+  for the event, and cancels the pending debounce
+  so manual saves don't double-write.
+  Route fixes: PUT `access:"private"`; GET uses
+  blob SDK `get(url, {access:"private"})` →
+  `new Response(result.stream).json()` instead of
+  raw `fetch` (required — private blobs 401 on
+  unauthenticated fetches).
+
+- `context/feature-specs/21-canvas-autosave.md` —
+  `@vercel/blob@2.9.0` installed; reused existing
+  `Project.canvasJsonPath` (no migration needed).
+  `app/api/projects/[projectId]/canvas/route.ts`:
+  PUT — identity + `getAccessibleProject` + array
+  validation → `put("canvas/{id}.json", json,
+  {access:"public", allowOverwrite:true})` → store
+  `blob.url` on `canvasJsonPath`; GET — access check
+  → `canvas:null` when unset, else `fetch(url)` →
+  return `{canvas}`. `hooks/use-canvas-autosave.ts`:
+  1500ms debounce on nodes/edges → PUT; emits
+  `CANVAS_SAVE_STATUS_EVENT` CustomEvent
+  (saving/saved/error); skips mount run.
+  `canvas-flow.tsx`: `projectId`/`canvasUrl` props
+  threaded page→Canvas→CanvasFlow→Flow; empty-room
+  load effect — one-shot (`loadAttempted`), skips
+  when room has nodes/edges (checked at mount AND
+  re-checked at apply time via latest refs), fetch
+  GET → `room.batch` add-changes → rAF fitView.
+  `save-status-indicator.tsx`: navbar right-slot
+  chip (Loader2 spin/Check/CircleAlert `text-error`)
+  listening for the event; mounted in
+  `editor-shell.tsx` only when `activeProject`.
+
+- `context/feature-specs/20-ai-sidebar-shell.md`
+  — `ai-sidebar.tsx` built out inside existing
+  shell (same `fixed top-16 right-4 bottom-4`
+  slide transform; surface → `bg-base/95` +
+  `shadow-xl backdrop-blur`). Header: `Bot`
+  icon (accent-ai-text), "AI Workspace" /
+  "Collaborate with Phantom AI", X close.
+  shadcn `Tabs` — AI Architect / Specs, active
+  trigger `data-[active]:bg-accent-ai
+  data-[active]:text-white`. Architect tab:
+  ScrollArea chat w/ empty state (Bot, copy,
+  3 starter chips `bg-subtle
+  text-accent-ai-text` → fill draft), user
+  bubbles `ml-auto bg-accent-dim border-2
+  border-brand/50`, assistant `bg-elevated
+  text-accent-ai-text` (canned preview ack —
+  no AI logic); input row `field-sizing-content`
+  textarea min-h-72px max-h-160px, Enter send /
+  Shift+Enter newline, `bg-accent-ai` send btn.
+  Specs tab: `bg-accent-ai` Generate Spec btn +
+  static demo card (`bg-elevated`, FileText +
+  title + snippet + disabled Download).
+  Spec token names mapped to real utilities:
+  accent→`accent-ai`, brand-dim→`accent-dim`,
+  primary/muted-text→`copy-primary`/`copy-muted`.
 
 - `context/feature-specs/19-presence-avatars-cursor.md`
   — `liveblocks.config.ts`: `isThinking` renamed to
@@ -81,6 +149,27 @@ for current goal, give a description of what needs to be done.
   `Cmd/Ctrl+Z` undo, `+Shift+Z`/`+Y` redo,
   bare `+`/`=`/`-` zoom with 200ms animation.
 
+- Workspace navbar no longer shows Clerk `UserButton`:
+  `EditorNavbar` takes `showUserButton` (default `true`);
+  `EditorShell` passes `showUserButton={!segment}`, so the
+  editor home (`/editor`) keeps it and workspace routes
+  (`/editor/[roomId]`) hide it. Layout unchanged.
+- Drag-and-drop offset fix: `ShapeDragPayload` now carries
+  `offsetX`/`offsetY` (grab point in node units, set to the
+  shape's center and reused as the `setDragImage` hotspot).
+  `onDrop` in `canvas-flow.tsx` converts the cursor with
+  `screenToFlowPosition` (container rect + pan/zoom) and
+  subtracts the offset, so the node's center lands exactly
+  under the cursor instead of its top-left corner.
+- Delete nodes/edges (`context/current-issues.md`):
+  canvas wrapper div in `canvas-flow.tsx` (`tabIndex={-1}`)
+  has an `onKeyDown` for `Delete`/`Backspace` that skips
+  editable targets (`isEditableTarget`, now exported from
+  `use-keyboard-shortcuts.ts`), collects `selected` nodes
+  from `useNodes()` and `selected` edges (plus edges
+  attached to deleted nodes) from `useEdges()`, and removes
+  them via Liveblocks `onDelete`. React Flow keyboard
+  deletion is disabled with `deleteKeyCode={null}`.
 - Live cursors (`canvas-flow.tsx`) keep updating
   while dragging nodes/selections: `onNodeDrag` and
   `onSelectionDrag` call the same `updateCursor` as

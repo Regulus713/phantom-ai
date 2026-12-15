@@ -24,5 +24,7 @@ export default async function EditorRoomPage({
     return <AccessDenied />;
   }
 
-  return <Canvas roomId={project.id} />;
+  return (
+    <Canvas roomId={project.id} canvasUrl={project.canvasJsonPath} />
+  );
 }

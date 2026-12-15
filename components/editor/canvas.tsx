@@ -59,9 +59,10 @@ class CanvasErrorBoundary extends React.Component<
 
 interface CanvasProps {
   roomId: string
+  canvasUrl: string | null
 }
 
-function Canvas({ roomId }: CanvasProps) {
+function Canvas({ roomId, canvasUrl }: CanvasProps) {
   return (
     <CanvasErrorBoundary>
       <LiveblocksProvider authEndpoint="/api/liveblocks-auth">
@@ -70,7 +71,9 @@ function Canvas({ roomId }: CanvasProps) {
           initialPresence={{ cursor: null, thinking: false }}
         >
           <ClientSideSuspense fallback={<CanvasLoading />}>
-            {() => <CanvasFlow />}
+            {() => (
+              <CanvasFlow roomId={roomId} canvasUrl={canvasUrl} />
+            )}
           </ClientSideSuspense>
         </RoomProvider>
       </LiveblocksProvider>

@@ -47,6 +47,9 @@ export interface ShapeDragPayload {
   shape: NodeShape;
   width: number;
   height: number;
+  /** Grab point inside the dragged shape, in node units from its top-left. */
+  offsetX: number;
+  offsetY: number;
 }
 
 export interface CanvasNodeData extends Record<string, unknown> {
