@@ -11,6 +11,7 @@ interface EditorNavbarProps {
   onToggleSidebar: () => void
   center?: React.ReactNode
   right?: React.ReactNode
+  showUserButton?: boolean
   className?: string
 }
 
@@ -19,6 +20,7 @@ function EditorNavbar({
   onToggleSidebar,
   center,
   right,
+  showUserButton = true,
   className,
 }: EditorNavbarProps) {
   return (
@@ -47,7 +49,7 @@ function EditorNavbar({
       </div>
       <div className="flex flex-1 items-center justify-end gap-2">
         {right}
-        <UserButton />
+        {showUserButton && <UserButton />}
       </div>
     </header>
   )

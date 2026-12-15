@@ -13,10 +13,267 @@ for current goal, give a description of what needs to be done.
 
 ## Current Goal
 
-- Feature spec 12: shape panel — COMPLETE.
+- current-issues.md fixes — COMPLETE.
   Awaiting next spec.
 
 ## Completed
+
+- `context/current-issues.md` —
+  Save button: `components/editor/save-button.tsx`
+  (replaces `save-status-indicator.tsx`, deleted)
+  in navbar right slot — renders only inside
+  `activeProject` gate → canvas rooms only, never
+  editor home. Labels: "Save" → "Saving..."
+  (disabled) → "Saved"/"Error" for 2s → "Save".
+  Click dispatches `CANVAS_SAVE_NOW_EVENT`;
+  `use-canvas-autosave` now exposes a shared
+  `save()` (latest nodes/edges via refs), listens
+  for the event, and cancels the pending debounce
+  so manual saves don't double-write.
+  Route fixes: PUT `access:"private"`; GET uses
+  blob SDK `get(url, {access:"private"})` →
+  `new Response(result.stream).json()` instead of
+  raw `fetch` (required — private blobs 401 on
+  unauthenticated fetches).
+
+- `context/feature-specs/21-canvas-autosave.md` —
+  `@vercel/blob@2.9.0` installed; reused existing
+  `Project.canvasJsonPath` (no migration needed).
+  `app/api/projects/[projectId]/canvas/route.ts`:
+  PUT — identity + `getAccessibleProject` + array
+  validation → `put("canvas/{id}.json", json,
+  {access:"public", allowOverwrite:true})` → store
+  `blob.url` on `canvasJsonPath`; GET — access check
+  → `canvas:null` when unset, else `fetch(url)` →
+  return `{canvas}`. `hooks/use-canvas-autosave.ts`:
+  1500ms debounce on nodes/edges → PUT; emits
+  `CANVAS_SAVE_STATUS_EVENT` CustomEvent
+  (saving/saved/error); skips mount run.
+  `canvas-flow.tsx`: `projectId`/`canvasUrl` props
+  threaded page→Canvas→CanvasFlow→Flow; empty-room
+  load effect — one-shot (`loadAttempted`), skips
+  when room has nodes/edges (checked at mount AND
+  re-checked at apply time via latest refs), fetch
+  GET → `room.batch` add-changes → rAF fitView.
+  `save-status-indicator.tsx`: navbar right-slot
+  chip (Loader2 spin/Check/CircleAlert `text-error`)
+  listening for the event; mounted in
+  `editor-shell.tsx` only when `activeProject`.
+
+- `context/feature-specs/20-ai-sidebar-shell.md`
+  — `ai-sidebar.tsx` built out inside existing
+  shell (same `fixed top-16 right-4 bottom-4`
+  slide transform; surface → `bg-base/95` +
+  `shadow-xl backdrop-blur`). Header: `Bot`
+  icon (accent-ai-text), "AI Workspace" /
+  "Collaborate with Phantom AI", X close.
+  shadcn `Tabs` — AI Architect / Specs, active
+  trigger `data-[active]:bg-accent-ai
+  data-[active]:text-white`. Architect tab:
+  ScrollArea chat w/ empty state (Bot, copy,
+  3 starter chips `bg-subtle
+  text-accent-ai-text` → fill draft), user
+  bubbles `ml-auto bg-accent-dim border-2
+  border-brand/50`, assistant `bg-elevated
+  text-accent-ai-text` (canned preview ack —
+  no AI logic); input row `field-sizing-content`
+  textarea min-h-72px max-h-160px, Enter send /
+  Shift+Enter newline, `bg-accent-ai` send btn.
+  Specs tab: `bg-accent-ai` Generate Spec btn +
+  static demo card (`bg-elevated`, FileText +
+  title + snippet + disabled Download).
+  Spec token names mapped to real utilities:
+  accent→`accent-ai`, brand-dim→`accent-dim`,
+  primary/muted-text→`copy-primary`/`copy-muted`.
+
+- `context/feature-specs/19-presence-avatars-cursor.md`
+  — `liveblocks.config.ts`: `isThinking` renamed to
+  `thinking` per spec; `canvas.tsx` initialPresence
+  updated. `components/editor/canvas-presence.tsx`
+  rendered inside `<ReactFlow>` (canvas-only, navbar
+  untouched): `PresenceAvatars` at `Panel
+  top-right` — `useOthers` filtered by Clerk
+  `useAuth().userId` (also drops same-user second
+  tabs), max-5 overlap stack (`-space-x-2`),
+  next/image avatar + initials fallback tinted by
+  `info.color`, `ring-2 ring-[var(--bg-base)]`, `+N`
+  overflow chip, `w-px` divider + `UserButton
+  avatarBox:"size-7"` only when collaborators exist.
+  `LiveCursors` in `ViewportPortal` (flow coords →
+  pan/zoom attached): arrow path + name badge in
+  `info.color`, 120ms transform transition.
+  `canvas-flow.tsx`: `useUpdateMyPresence` →
+  `onMouseMove` broadcasts `screenToFlowPosition`
+  cursor, `onMouseLeave` → `cursor: null`.
+  NB: `useOthers()` element type resolves to
+  `unknown` under the module's generics → local
+  `PresenceOther` interface for avatar props.
+
+- `context/feature-specs/18-starter-template.md`
+  — `components/editor/starter-templates.ts`:
+  `CanvasTemplate` type + `CANVAS_TEMPLATES`
+  (microservices, CI/CD pipeline, event-driven)
+  built via `templateNode`/`templateEdge`
+  factories on `DEFAULT_NODE_SIZES` +
+  `NODE_COLORS`; `CANVAS_TEMPLATE_EVENT`
+  CustomEvent + `applyCanvasTemplate()`
+  dispatcher bridges navbar (EditorShell
+  subtree) → Flow (page subtree).
+  `starter-templates-modal.tsx`: Dialog +
+  `ScrollArea` `grid-cols-2` cards with
+  lightweight SVG `TemplatePreview` (bounds
+  from node positions + pad, center-to-center
+  lines, per-shape fills) + Import button →
+  `onImport` + `onOpenChange(false)`.
+  `canvas-flow.tsx`: window listener →
+  `room.batch` (single undo entry) →
+  remove-all `NodeChange`/`EdgeChange` →
+  `add` changes through existing Liveblocks
+  sync → `requestAnimationFrame` → `fitView`.
+  `editor-shell.tsx`: `LayoutTemplate`
+  "Templates" button in navbar right slot +
+  modal (activeProject only).
+
+- `context/feature-specs/17-canvas-ergonomics.md`
+  — `components/editor/canvas-controls.tsx`: pill
+  bar at `Panel position="bottom-left"` (`nodrag
+  nopan nowheel`, same `bg-surface/90`+blur as
+  shape panel): Minus/Maximize/Plus →
+  `zoomOut/fitView/zoomIn({duration:200})`, `w-px`
+  divider, Undo2/Redo2 → `useUndo`/`useRedo` with
+  `useCanUndo`/`useCanRedo` disabling (Button
+  `disabled` dims). MiniMap removed.
+  `hooks/use-keyboard-shortcuts.ts`: window
+  `keydown` → ignores editable targets
+  (INPUT/TEXTAREA/SELECT/contentEditable/IME),
+  `Cmd/Ctrl+Z` undo, `+Shift+Z`/`+Y` redo,
+  bare `+`/`=`/`-` zoom with 200ms animation.
+
+- Workspace navbar no longer shows Clerk `UserButton`:
+  `EditorNavbar` takes `showUserButton` (default `true`);
+  `EditorShell` passes `showUserButton={!segment}`, so the
+  editor home (`/editor`) keeps it and workspace routes
+  (`/editor/[roomId]`) hide it. Layout unchanged.
+- Drag-and-drop offset fix: `ShapeDragPayload` now carries
+  `offsetX`/`offsetY` (grab point in node units, set to the
+  shape's center and reused as the `setDragImage` hotspot).
+  `onDrop` in `canvas-flow.tsx` converts the cursor with
+  `screenToFlowPosition` (container rect + pan/zoom) and
+  subtracts the offset, so the node's center lands exactly
+  under the cursor instead of its top-left corner.
+- Delete nodes/edges (`context/current-issues.md`):
+  canvas wrapper div in `canvas-flow.tsx` (`tabIndex={-1}`)
+  has an `onKeyDown` for `Delete`/`Backspace` that skips
+  editable targets (`isEditableTarget`, now exported from
+  `use-keyboard-shortcuts.ts`), collects `selected` nodes
+  from `useNodes()` and `selected` edges (plus edges
+  attached to deleted nodes) from `useEdges()`, and removes
+  them via Liveblocks `onDelete`. React Flow keyboard
+  deletion is disabled with `deleteKeyCode={null}`.
+- Live cursors (`canvas-flow.tsx`) keep updating
+  while dragging nodes/selections: `onNodeDrag` and
+  `onSelectionDrag` call the same `updateCursor` as
+  `onMouseMove`, since drags swallow pane mousemove.
+- Connection handles (`canvas-node.tsx`) now sit
+  flush on the node edge and overlap the selection
+  border by 2px (`HANDLE_OVERLAP`) instead of floating
+  1px+ outside it.
+- `context/feature-specs/16-edge-behavior.md` —
+  `canvas-node.tsx`: 4 `Handle type="source"`
+  (top/right/bottom/left, any→any works under
+  `ConnectionMode.Loose`), `size-1.5! bg-white!
+  border-[var(--bg-base)]!`, `opacity-0` →
+  `group-hover:opacity-100` via `group` wrapper.
+  `components/editor/canvas-edge.tsx`: `BaseEdge`
+  path via `getSmoothStepPath` (`borderRadius:8`,
+  right-angle) + hand-drawn arrowhead triangle at
+  `(targetX,targetY)` oriented by `targetPosition`
+  (chosen over `markerEnd` so arrowhead follows
+  hover/selected color — RF marker defs are static).
+  `globals.css`: `.canvas-edge-path`/`.canvas-edge-arrow`
+  `var(--text-muted)` rest → `--accent-primary` on
+  `.react-flow__edge:hover`/`.selected` (bumped to
+  `.react-flow__edge-path.canvas-edge-path` so the
+  rule beats library css regardless of order).
+  `canvas-flow.tsx`: `edgeTypes={canvasEdge}`;
+  `onConnect` wrapped to inject `type:"canvasEdge"`
+  + `interactionWidth:24` (hook's `addEdge` passes
+  extra fields through; `defaultEdgeOptions` is
+  bypassed in controlled mode). `EdgeEditingContext`
+  (state in `Flow`) + `onEdgeDoubleClick` →
+  `EdgeLabelRenderer` at `labelX/labelY` from
+  `getSmoothStepPath`: `EdgeLabelInput` (mounts
+  fresh per edit → `useState(initial)` seeds
+  correctly; `size=draft.length+1` grows with text)
+  commits on blur/Enter/Escape via `updateEdgeData`;
+  saved labels render as `bg-surface` pill badges;
+  selected unlabeled edge shows faint "Double-click
+  to label" hint; overlay is `nodrag nopan nowheel`.
+
+- `context/feature-specs/15-nodes-color-toolbar.md`
+  — `components/editor/node-color-toolbar.tsx`:
+  `NodeToolbar isVisible={selected} position=Top
+  offset={8}` (canonical floating-over-node
+  component); pill strip (`nodrag nopan nowheel`,
+  `bg-surface/90` + backdrop-blur) with one `size-4`
+  swatch per `NODE_COLORS` pair — fill bg + inner
+  text-color dot; active `ring-2 ring-brand`, rest
+  `ring-1 ring-subtle-border`; hover tight glow
+  `hover:shadow-[0_0_6px_var(--swatch-glow)]` with
+  `--swatch-glow` = text color at ~40% alpha.
+  `updateNodeData(nodeId, {color: pair})` merges
+  into synced node data — immediate local + remote
+  UI, no server calls.
+
+- Fix: node label textarea (`canvas-node.tsx`) now
+  auto-sizes to its content (`rows={1}` + height from
+  `scrollHeight`, capped at node height) so text being
+  typed stays vertically centered like the static label.
+- `context/feature-specs/14-node-editing.md` —
+  `canvas-node.tsx`: `NodeResizer isVisible={selected}`
+  min 64×48, accent lines + 6px elevated-square
+  handles on `--accent-primary`; `NodeResizer` emits
+  `dimensions` changes through synced `onNodesChange`.
+  `shouldResize` splits behavior by `direction`
+  vector: edge lines (single non-zero axis) preserve
+  aspect ratio — complementary dimension derived
+  from `width/height` props, origin re-centered on
+  the cross axis, min-clamped — corner handles
+  (both axes) resize freely.
+  Double-click wrapper → `editing` state → absolute
+  `pointer-events-none` centered overlay with
+  `nodrag nopan nowheel pointer-events-auto` textarea
+  (matches label's `inset-0 px-3` centered slot — no
+  layout shift), controlled `value={data.label}` →
+  `useReactFlow().updateNodeData(id,{label})` merges
+  through the Liveblocks `replace` change on every
+  keystroke; caret-to-end on focus; close on blur or
+  Escape (`stopPropagation` so RF doesn't consume).
+  `node-shape.tsx`: `editing` prop suppresses label
+  span; empty label shows muted "Add label"
+  placeholder; label overlay is `pointer-events-none
+  select-none` so dblclick reaches the node wrapper.
+
+- `context/feature-specs/13-node-shape.md` —
+  `components/editor/node-shape.tsx` shared
+  presentational shape (`{shape,color,label,
+  selected}`): CSS for rectangle/pill/circle
+  (`rounded-md`/`rounded-full`, inline fill+text),
+  `viewBox 0 0 100 100` + `preserveAspectRatio="none"`
+  SVG for diamond/hexagon/cylinder with
+  `vectorEffect="non-scaling-stroke"` (cylinder =
+  body path + separate rim arc); stroke via inline
+  `var(--border-subtle)` rest / `var(--accent-primary)`
+  selected; label in absolutely-centered overlay.
+  `canvas-node.tsx` → `NodeShape` bound to `NodeProps`
+  with `??` fallbacks for legacy synced nodes.
+  Ghost preview in `shape-panel.tsx`: six always-
+  rendered offscreen `NodeShape` divs at
+  `DEFAULT_NODE_SIZES` (`fixed -left-[9999px]
+  opacity-70`), `setDragImage(preview, w/2, h/2)`
+  on dragstart — native preview follows cursor and
+  clears on drop/cancel. Panel layout, drop logic,
+  and sync unchanged.
 
 - `context/feature-specs/12-shape-panel.md` —
   `components/editor/shape-panel.tsx`: floating pill

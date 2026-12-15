@@ -151,3 +151,27 @@
     @apply font-sans;
     }
 }
+
+.react-flow__edge-path.canvas-edge-path {
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  fill: none;
+  transition: stroke 150ms ease;
+}
+
+.canvas-edge-arrow {
+  stroke: none;
+  fill: var(--text-muted);
+  transition: fill 150ms ease;
+}
+
+.react-flow__edge:hover .canvas-edge-path,
+.react-flow__edge.selected .canvas-edge-path {
+  stroke: var(--accent-primary);
+}
+
+.react-flow__edge:hover .canvas-edge-arrow,
+.react-flow__edge.selected .canvas-edge-arrow {
+  fill: var(--accent-primary);
+}

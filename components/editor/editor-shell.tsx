@@ -3,7 +3,12 @@
 import * as React from "react"
 import { useSelectedLayoutSegment } from "next/navigation"
 import { useAuth } from "@clerk/nextjs"
-import { PanelRightClose, PanelRightOpen, Share2 } from "lucide-react"
+import {
+  LayoutTemplate,
+  PanelRightClose,
+  PanelRightOpen,
+  Share2,
+} from "lucide-react"
 
 import type { Project } from "@/generated/prisma/client"
 import { Button } from "@/components/ui/button"
@@ -11,7 +16,10 @@ import { Button } from "@/components/ui/button"
 import { AiSidebar } from "./ai-sidebar"
 import { EditorNavbar } from "./editor-navbar"
 import { ProjectSidebar } from "./project-sidebar"
+import { SaveButton } from "./save-button"
 import { ShareDialog } from "./share-dialog"
+import { applyCanvasTemplate } from "./starter-templates"
+import { StarterTemplatesModal } from "./starter-templates-modal"
 
 interface EditorShellProps {
   children: React.ReactNode
@@ -27,6 +35,7 @@ function EditorShell({
   const [sidebarOpen, setSidebarOpen] = React.useState(false)
   const [aiOpen, setAiOpen] = React.useState(true)
   const [shareOpen, setShareOpen] = React.useState(false)
+  const [templatesOpen, setTemplatesOpen] = React.useState(false)
   const segment = useSelectedLayoutSegment()
   const { userId } = useAuth()
 
@@ -42,6 +51,7 @@ function EditorShell({
       <EditorNavbar
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen((open) => !open)}
+        showUserButton={!segment}
         center={
           activeProject ? (
             <span className="truncate text-sm font-medium text-copy-primary">
@@ -52,6 +62,15 @@ function EditorShell({
         right={
           activeProject ? (
             <>
+              <SaveButton />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setTemplatesOpen(true)}
+              >
+                <LayoutTemplate />
+                Templates
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
@@ -86,6 +105,13 @@ function EditorShell({
       />
       {activeProject && (
         <AiSidebar isOpen={aiOpen} onClose={() => setAiOpen(false)} />
+      )}
+      {activeProject && (
+        <StarterTemplatesModal
+          open={templatesOpen}
+          onOpenChange={setTemplatesOpen}
+          onImport={applyCanvasTemplate}
+        />
       )}
       {activeProject && (
         <ShareDialog
