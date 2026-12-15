@@ -13,10 +13,111 @@ for current goal, give a description of what needs to be done.
 
 ## Current Goal
 
-- Feature spec 12: shape panel — COMPLETE.
+- Feature spec 16: edge behavior — COMPLETE.
   Awaiting next spec.
 
 ## Completed
+
+- Connection handles (`canvas-node.tsx`) now sit
+  flush on the node edge and overlap the selection
+  border by 2px (`HANDLE_OVERLAP`) instead of floating
+  1px+ outside it.
+- `context/feature-specs/16-edge-behavior.md` —
+  `canvas-node.tsx`: 4 `Handle type="source"`
+  (top/right/bottom/left, any→any works under
+  `ConnectionMode.Loose`), `size-1.5! bg-white!
+  border-[var(--bg-base)]!`, `opacity-0` →
+  `group-hover:opacity-100` via `group` wrapper.
+  `components/editor/canvas-edge.tsx`: `BaseEdge`
+  path via `getSmoothStepPath` (`borderRadius:8`,
+  right-angle) + hand-drawn arrowhead triangle at
+  `(targetX,targetY)` oriented by `targetPosition`
+  (chosen over `markerEnd` so arrowhead follows
+  hover/selected color — RF marker defs are static).
+  `globals.css`: `.canvas-edge-path`/`.canvas-edge-arrow`
+  `var(--text-muted)` rest → `--accent-primary` on
+  `.react-flow__edge:hover`/`.selected` (bumped to
+  `.react-flow__edge-path.canvas-edge-path` so the
+  rule beats library css regardless of order).
+  `canvas-flow.tsx`: `edgeTypes={canvasEdge}`;
+  `onConnect` wrapped to inject `type:"canvasEdge"`
+  + `interactionWidth:24` (hook's `addEdge` passes
+  extra fields through; `defaultEdgeOptions` is
+  bypassed in controlled mode). `EdgeEditingContext`
+  (state in `Flow`) + `onEdgeDoubleClick` →
+  `EdgeLabelRenderer` at `labelX/labelY` from
+  `getSmoothStepPath`: `EdgeLabelInput` (mounts
+  fresh per edit → `useState(initial)` seeds
+  correctly; `size=draft.length+1` grows with text)
+  commits on blur/Enter/Escape via `updateEdgeData`;
+  saved labels render as `bg-surface` pill badges;
+  selected unlabeled edge shows faint "Double-click
+  to label" hint; overlay is `nodrag nopan nowheel`.
+
+- `context/feature-specs/15-nodes-color-toolbar.md`
+  — `components/editor/node-color-toolbar.tsx`:
+  `NodeToolbar isVisible={selected} position=Top
+  offset={8}` (canonical floating-over-node
+  component); pill strip (`nodrag nopan nowheel`,
+  `bg-surface/90` + backdrop-blur) with one `size-4`
+  swatch per `NODE_COLORS` pair — fill bg + inner
+  text-color dot; active `ring-2 ring-brand`, rest
+  `ring-1 ring-subtle-border`; hover tight glow
+  `hover:shadow-[0_0_6px_var(--swatch-glow)]` with
+  `--swatch-glow` = text color at ~40% alpha.
+  `updateNodeData(nodeId, {color: pair})` merges
+  into synced node data — immediate local + remote
+  UI, no server calls.
+
+- Fix: node label textarea (`canvas-node.tsx`) now
+  auto-sizes to its content (`rows={1}` + height from
+  `scrollHeight`, capped at node height) so text being
+  typed stays vertically centered like the static label.
+- `context/feature-specs/14-node-editing.md` —
+  `canvas-node.tsx`: `NodeResizer isVisible={selected}`
+  min 64×48, accent lines + 6px elevated-square
+  handles on `--accent-primary`; `NodeResizer` emits
+  `dimensions` changes through synced `onNodesChange`.
+  `shouldResize` splits behavior by `direction`
+  vector: edge lines (single non-zero axis) preserve
+  aspect ratio — complementary dimension derived
+  from `width/height` props, origin re-centered on
+  the cross axis, min-clamped — corner handles
+  (both axes) resize freely.
+  Double-click wrapper → `editing` state → absolute
+  `pointer-events-none` centered overlay with
+  `nodrag nopan nowheel pointer-events-auto` textarea
+  (matches label's `inset-0 px-3` centered slot — no
+  layout shift), controlled `value={data.label}` →
+  `useReactFlow().updateNodeData(id,{label})` merges
+  through the Liveblocks `replace` change on every
+  keystroke; caret-to-end on focus; close on blur or
+  Escape (`stopPropagation` so RF doesn't consume).
+  `node-shape.tsx`: `editing` prop suppresses label
+  span; empty label shows muted "Add label"
+  placeholder; label overlay is `pointer-events-none
+  select-none` so dblclick reaches the node wrapper.
+
+- `context/feature-specs/13-node-shape.md` —
+  `components/editor/node-shape.tsx` shared
+  presentational shape (`{shape,color,label,
+  selected}`): CSS for rectangle/pill/circle
+  (`rounded-md`/`rounded-full`, inline fill+text),
+  `viewBox 0 0 100 100` + `preserveAspectRatio="none"`
+  SVG for diamond/hexagon/cylinder with
+  `vectorEffect="non-scaling-stroke"` (cylinder =
+  body path + separate rim arc); stroke via inline
+  `var(--border-subtle)` rest / `var(--accent-primary)`
+  selected; label in absolutely-centered overlay.
+  `canvas-node.tsx` → `NodeShape` bound to `NodeProps`
+  with `??` fallbacks for legacy synced nodes.
+  Ghost preview in `shape-panel.tsx`: six always-
+  rendered offscreen `NodeShape` divs at
+  `DEFAULT_NODE_SIZES` (`fixed -left-[9999px]
+  opacity-70`), `setDragImage(preview, w/2, h/2)`
+  on dragstart — native preview follows cursor and
+  clears on drop/cancel. Panel layout, drop logic,
+  and sync unchanged.
 
 - `context/feature-specs/12-shape-panel.md` —
   `components/editor/shape-panel.tsx`: floating pill

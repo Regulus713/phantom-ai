@@ -4,6 +4,7 @@ import * as React from "react"
 import {
   Background,
   BackgroundVariant,
+  type Connection,
   ConnectionMode,
   MiniMap,
   Panel,
@@ -24,10 +25,12 @@ import {
   type ShapeDragPayload,
 } from "@/types/canvas"
 
+import { CanvasEdgeRenderer, EdgeEditingContext } from "./canvas-edge"
 import { CanvasNodeRenderer } from "./canvas-node"
 import { ShapePanel } from "./shape-panel"
 
 const nodeTypes = { canvasNode: CanvasNodeRenderer }
+const edgeTypes = { canvasEdge: CanvasEdgeRenderer }
 
 function readDragPayload(raw: string): ShapeDragPayload | null {
   try {
@@ -56,6 +59,15 @@ function Flow() {
       edges: { initial: [] },
     })
   const nodeCounter = React.useRef(0)
+  const [editingEdgeId, setEditingEdgeId] = React.useState<string | null>(null)
+
+  const onConnectEdges = (connection: Connection) => {
+    onConnect({
+      ...connection,
+      type: "canvasEdge",
+      interactionWidth: 24,
+    } as Connection)
+  }
 
   const onDragOver = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault()
@@ -90,34 +102,38 @@ function Flow() {
   }
 
   return (
-    <div
-      className="h-full w-full"
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-    >
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
-        onDelete={onDelete}
-        connectionMode={ConnectionMode.Loose}
-        colorMode="dark"
-        fitView
+    <EdgeEditingContext.Provider value={{ editingEdgeId, setEditingEdgeId }}>
+      <div
+        className="h-full w-full"
+        onDragOver={onDragOver}
+        onDrop={onDrop}
       >
-        <Background variant={BackgroundVariant.Dots} gap={16} />
-        <MiniMap
-          bgColor="var(--bg-surface)"
-          maskColor="var(--bg-elevated)"
-          nodeColor="var(--border-subtle)"
-        />
-        <Panel position="bottom-center">
-          <ShapePanel />
-        </Panel>
-      </ReactFlow>
-    </div>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnectEdges}
+          onDelete={onDelete}
+          onEdgeDoubleClick={(_event, edge) => setEditingEdgeId(edge.id)}
+          connectionMode={ConnectionMode.Loose}
+          colorMode="dark"
+          fitView
+        >
+          <Background variant={BackgroundVariant.Dots} gap={16} />
+          <MiniMap
+            bgColor="var(--bg-surface)"
+            maskColor="var(--bg-elevated)"
+            nodeColor="var(--border-subtle)"
+          />
+          <Panel position="bottom-center">
+            <ShapePanel />
+          </Panel>
+        </ReactFlow>
+      </div>
+    </EdgeEditingContext.Provider>
   )
 }
 
