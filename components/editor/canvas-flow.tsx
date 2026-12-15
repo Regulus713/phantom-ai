@@ -6,13 +6,15 @@ import {
   BackgroundVariant,
   type Connection,
   ConnectionMode,
-  MiniMap,
+  type EdgeChange,
+  type NodeChange,
   Panel,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
 } from "@xyflow/react"
 import { useLiveblocksFlow } from "@liveblocks/react-flow"
+import { useRoom, useUpdateMyPresence } from "@liveblocks/react"
 import "@xyflow/react/dist/style.css"
 
 import {
@@ -25,6 +27,12 @@ import {
   type ShapeDragPayload,
 } from "@/types/canvas"
 
+import { CanvasControls } from "./canvas-controls"
+import { CanvasPresence } from "./canvas-presence"
+import {
+  CANVAS_TEMPLATE_EVENT,
+  type CanvasTemplate,
+} from "./starter-templates"
 import { CanvasEdgeRenderer, EdgeEditingContext } from "./canvas-edge"
 import { CanvasNodeRenderer } from "./canvas-node"
 import { ShapePanel } from "./shape-panel"
@@ -51,7 +59,9 @@ function readDragPayload(raw: string): ShapeDragPayload | null {
 }
 
 function Flow() {
-  const { screenToFlowPosition } = useReactFlow()
+  const { screenToFlowPosition, fitView } = useReactFlow()
+  const room = useRoom()
+  const updateMyPresence = useUpdateMyPresence()
   const { nodes, edges, onNodesChange, onEdgesChange, onConnect, onDelete } =
     useLiveblocksFlow<CanvasNode, CanvasEdge>({
       suspense: true,
@@ -61,6 +71,18 @@ function Flow() {
   const nodeCounter = React.useRef(0)
   const [editingEdgeId, setEditingEdgeId] = React.useState<string | null>(null)
 
+  // Node drags swallow mousemove before it reaches the pane, so drag
+  // callbacks also report the cursor to keep it in sync for other users.
+  const updateCursor = (event: React.MouseEvent | MouseEvent | TouchEvent) => {
+    const point = "touches" in event ? event.touches[0] : event
+    if (!point) {
+      return
+    }
+    updateMyPresence({
+      cursor: screenToFlowPosition({ x: point.clientX, y: point.clientY }),
+    })
+  }
+
   const onConnectEdges = (connection: Connection) => {
     onConnect({
       ...connection,
@@ -68,6 +90,43 @@ function Flow() {
       interactionWidth: 24,
     } as Connection)
   }
+
+  React.useEffect(() => {
+    const onTemplateImport = (event: Event) => {
+      const template = (event as CustomEvent<CanvasTemplate>).detail
+      if (!template) {
+        return
+      }
+
+      room.batch(() => {
+        onNodesChange(
+          nodes.map(
+            (node): NodeChange<CanvasNode> => ({ type: "remove", id: node.id })
+          )
+        )
+        onEdgesChange(
+          edges.map(
+            (edge): EdgeChange<CanvasEdge> => ({ type: "remove", id: edge.id })
+          )
+        )
+        onNodesChange(
+          template.nodes.map(
+            (node): NodeChange<CanvasNode> => ({ type: "add", item: node })
+          )
+        )
+        onEdgesChange(
+          template.edges.map(
+            (edge): EdgeChange<CanvasEdge> => ({ type: "add", item: edge })
+          )
+        )
+      })
+      requestAnimationFrame(() => void fitView({ duration: 200 }))
+    }
+
+    window.addEventListener(CANVAS_TEMPLATE_EVENT, onTemplateImport)
+    return () =>
+      window.removeEventListener(CANVAS_TEMPLATE_EVENT, onTemplateImport)
+  }, [room, nodes, edges, onNodesChange, onEdgesChange, fitView])
 
   const onDragOver = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault()
@@ -118,19 +177,22 @@ function Flow() {
           onConnect={onConnectEdges}
           onDelete={onDelete}
           onEdgeDoubleClick={(_event, edge) => setEditingEdgeId(edge.id)}
+          onMouseMove={updateCursor}
+          onNodeDrag={updateCursor}
+          onSelectionDrag={updateCursor}
+          onMouseLeave={() => updateMyPresence({ cursor: null })}
           connectionMode={ConnectionMode.Loose}
           colorMode="dark"
           fitView
         >
           <Background variant={BackgroundVariant.Dots} gap={16} />
-          <MiniMap
-            bgColor="var(--bg-surface)"
-            maskColor="var(--bg-elevated)"
-            nodeColor="var(--border-subtle)"
-          />
+          <Panel position="bottom-left">
+            <CanvasControls />
+          </Panel>
           <Panel position="bottom-center">
             <ShapePanel />
           </Panel>
+          <CanvasPresence />
         </ReactFlow>
       </div>
     </EdgeEditingContext.Provider>

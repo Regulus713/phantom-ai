@@ -13,11 +13,78 @@ for current goal, give a description of what needs to be done.
 
 ## Current Goal
 
-- Feature spec 16: edge behavior — COMPLETE.
-  Awaiting next spec.
+- Feature spec 19: presence avatars + cursors —
+  COMPLETE. Awaiting next spec.
 
 ## Completed
 
+- `context/feature-specs/19-presence-avatars-cursor.md`
+  — `liveblocks.config.ts`: `isThinking` renamed to
+  `thinking` per spec; `canvas.tsx` initialPresence
+  updated. `components/editor/canvas-presence.tsx`
+  rendered inside `<ReactFlow>` (canvas-only, navbar
+  untouched): `PresenceAvatars` at `Panel
+  top-right` — `useOthers` filtered by Clerk
+  `useAuth().userId` (also drops same-user second
+  tabs), max-5 overlap stack (`-space-x-2`),
+  next/image avatar + initials fallback tinted by
+  `info.color`, `ring-2 ring-[var(--bg-base)]`, `+N`
+  overflow chip, `w-px` divider + `UserButton
+  avatarBox:"size-7"` only when collaborators exist.
+  `LiveCursors` in `ViewportPortal` (flow coords →
+  pan/zoom attached): arrow path + name badge in
+  `info.color`, 120ms transform transition.
+  `canvas-flow.tsx`: `useUpdateMyPresence` →
+  `onMouseMove` broadcasts `screenToFlowPosition`
+  cursor, `onMouseLeave` → `cursor: null`.
+  NB: `useOthers()` element type resolves to
+  `unknown` under the module's generics → local
+  `PresenceOther` interface for avatar props.
+
+- `context/feature-specs/18-starter-template.md`
+  — `components/editor/starter-templates.ts`:
+  `CanvasTemplate` type + `CANVAS_TEMPLATES`
+  (microservices, CI/CD pipeline, event-driven)
+  built via `templateNode`/`templateEdge`
+  factories on `DEFAULT_NODE_SIZES` +
+  `NODE_COLORS`; `CANVAS_TEMPLATE_EVENT`
+  CustomEvent + `applyCanvasTemplate()`
+  dispatcher bridges navbar (EditorShell
+  subtree) → Flow (page subtree).
+  `starter-templates-modal.tsx`: Dialog +
+  `ScrollArea` `grid-cols-2` cards with
+  lightweight SVG `TemplatePreview` (bounds
+  from node positions + pad, center-to-center
+  lines, per-shape fills) + Import button →
+  `onImport` + `onOpenChange(false)`.
+  `canvas-flow.tsx`: window listener →
+  `room.batch` (single undo entry) →
+  remove-all `NodeChange`/`EdgeChange` →
+  `add` changes through existing Liveblocks
+  sync → `requestAnimationFrame` → `fitView`.
+  `editor-shell.tsx`: `LayoutTemplate`
+  "Templates" button in navbar right slot +
+  modal (activeProject only).
+
+- `context/feature-specs/17-canvas-ergonomics.md`
+  — `components/editor/canvas-controls.tsx`: pill
+  bar at `Panel position="bottom-left"` (`nodrag
+  nopan nowheel`, same `bg-surface/90`+blur as
+  shape panel): Minus/Maximize/Plus →
+  `zoomOut/fitView/zoomIn({duration:200})`, `w-px`
+  divider, Undo2/Redo2 → `useUndo`/`useRedo` with
+  `useCanUndo`/`useCanRedo` disabling (Button
+  `disabled` dims). MiniMap removed.
+  `hooks/use-keyboard-shortcuts.ts`: window
+  `keydown` → ignores editable targets
+  (INPUT/TEXTAREA/SELECT/contentEditable/IME),
+  `Cmd/Ctrl+Z` undo, `+Shift+Z`/`+Y` redo,
+  bare `+`/`=`/`-` zoom with 200ms animation.
+
+- Live cursors (`canvas-flow.tsx`) keep updating
+  while dragging nodes/selections: `onNodeDrag` and
+  `onSelectionDrag` call the same `updateCursor` as
+  `onMouseMove`, since drags swallow pane mousemove.
 - Connection handles (`canvas-node.tsx`) now sit
   flush on the node edge and overlap the selection
   border by 2px (`HANDLE_OVERLAP`) instead of floating
