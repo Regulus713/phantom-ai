@@ -13,10 +13,274 @@ for current goal, give a description of what needs to be done.
 
 ## Current Goal
 
-- current-issues.md fixes — COMPLETE.
-  Awaiting next spec.
+- `context/feature-specs/26-design-agent-frontend.md` —
+  sidebar submits prompts → `POST /api/ai/design` →
+  `useRealtimeRun` tracking → AI reply in `ai-chat`.
+  COMPLETE — awaiting next spec.
 
 ## Completed
+
+- Design agent latency pass (reversible — full
+  before/after + revert steps in
+  `context/performance-tuning.md`), all in
+  `trigger/design-agent.ts`:
+  1. `GEMINI_MODEL` → `gemini-3.5-flash-lite`
+     (latency-optimized, largest free-tier quota;
+     gemini-2.5 deprecated, 3.8-flash free tier
+     only 20 req/day).
+  2. `generateObject` gets `providerOptions.google.
+     thinkingConfig.thinkingLevel: "minimal"` — 3.x
+     models use thinking LEVELS (budget 0
+     unsupported); dominant latency cost removed,
+     fewer metered tokens per call.
+  3. Apply-loop presence writes now fire-and-forget
+     into `pendingPresence[]` + `Promise.allSettled`
+     before mutation end — was N sequential REST
+     round-trips. The allSettled gate is required:
+     a late `thinking:true` write (120s ttl) after
+     the completion clear would lock the sidebar
+     input for 2 minutes.
+  Verified: `npm run build` + `npm run lint` pass.
+  Watch-items: plan quality on complex prompts (try
+  "low" before reverting), AI cursor smoothness.
+
+- `context/feature-specs/26-design-agent-frontend.md` —
+  1. `app/api/ai/design/route.ts`: `projectId` now
+     optional (falls back to `roomId` — project id =
+     room id); response is `{runId, publicToken}`
+     (201) — mints `triggerAuth.createPublicToken`
+     scoped `read.runs:[runId]` inline so the client
+     needs no second call. Standalone `/token` route
+     untouched.
+  2. `editor-shell.tsx`: `AiSidebar` gets
+     `roomId={activeProject.id}`.
+  3. `ai-sidebar.tsx` submit flow: send → push user
+     message to `ai-chat` → `POST /api/ai/design`
+     `{prompt, roomId}` → validate `{runId,
+     publicToken}` strings → `setActiveRun`; draft
+     clears on full success; POST failure pushes
+     assistant error message into `ai-chat` ("Show
+     errors as messages in ai-chat feed").
+  4. Run tracking: `useRealtimeRun<typeof
+     designAgent>(activeRun?.runId, {accessToken:
+     publicToken, enabled: !!activeRun, skipColumns:
+     ["payload","output"]})` (type-only task import —
+     client-safe). `runActive` = run set and not
+     isCompleted/isFailed/isCancelled; `isBusy =
+     isGenerating || runActive` — presence.thinking
+     covers OTHER room users (run state is local to
+     the submitter). `onComplete` pushes the final
+     assistant message to `ai-chat` (reuses latest
+     `ai-status-feed` text when it's the terminal
+     "Done…/failed" message — synced via
+     `statusTextRef` — else `isSuccess` fallback)
+     then `setActiveRun(null)`. onComplete (not an
+     effect) avoids react-hooks/set-state-in-effect.
+  5. UI recolor to spec: user bubbles `bg-success
+     text-base` (green + dark text, mine right /
+     others left), assistant `bg-elevated
+     text-copy-primary`; meta line `text-base/60` on
+     green / `text-copy-muted` on dark. Send button
+     `bg-success text-base` (disabled → built-in
+     `disabled:opacity-50`), Loader2 while `isBusy`.
+     Status strip: `mx-3 mt-3 rounded-md bg-elevated
+     text-success` compact bar with spinner +
+     latest `ai-status-feed` text, rendered ONLY
+     while `isBusy` (replaces spec-24's always-on
+     status row).
+  Verified: `npm run build` + `npm run lint` pass.
+
+- `context/feature-specs/25-sidebar-chat-feed.md` —
+  1. `types/tasks.ts`: `AI_CHAT_FEED_ID` ("ai-chat")
+     + `aiChatMessageSchema` (zod `{sender, role:
+     "user"|"assistant", content, timestamp:number}`).
+  2. `liveblocks.config.ts`: `FeedMessageData` now
+     `AiStatusMessage | AiChatMessage` — one global
+     data type for all feeds; per-feed validation
+     does the narrowing.
+  3. `liveblocks-auth` route: feed ensure looped
+     over `[AI_STATUS_FEED_ID, AI_CHAT_FEED_ID]`
+     (same getFeed→createFeed best-effort pattern).
+  4. `ai-sidebar.tsx`: local preview `messages`
+     state + canned ack REMOVED. `useFeedMessages`
+     twice — `AI_STATUS_FEED_ID` (status row,
+     unchanged) and `AI_CHAT_FEED_ID` (chat list).
+     Each chat message `safeParse`d via
+     `aiChatMessageSchema` before render (invalid
+     dropped); bubbles keep existing styling —
+     mine `sender === myName` (`useSelf(me =>
+     me.info.name)`, `useSelf` selector → null
+     until connected) right/brand, others
+     left/elevated; meta line `sender · HH:MM`
+     inside every bubble. `useCreateFeedMessage`
+     → send writes `{sender, role:"user", content,
+     timestamp: Date.now()}` to `ai-chat`; awaits
+     then clears draft on success; `sendError`
+     shows small `text-error` line under the input,
+     cleared on next keystroke or successful send;
+     `sending` state guards double-submits (button
+     disabled while sending or `isGenerating`).
+     Empty state + starter chips unchanged.
+  Verified: `npm run build` + `npm run lint` pass.
+
+- `context/feature-specs/24-ai-presence-state.md` —
+  1. `types/tasks.ts` (new): `AI_STATUS_FEED_ID`
+     ("ai-status-feed"), `aiStatusMessageSchema`
+     (zod object, optional `text`), `AiStatusMessage`.
+     Kept generic — unknown keys stripped, so future
+     design/spec writers can extend the payload.
+  2. `liveblocks.config.ts`: `FeedMessageData:
+     AiStatusMessage` added to the `Liveblocks`
+     interface (types `useFeedMessages`/`createFeedMessage`).
+  3. `components/editor/room-shell.tsx` (new):
+     `RoomErrorBoundary`+`RoomError` (moved from
+     canvas.tsx) wrapping `LiveblocksProvider` +
+     `RoomProvider` (`initialPresence {cursor:null,
+     thinking:false}`). `EditorShell` renders
+     `<main>` + `AiSidebar` inside `RoomShell` when
+     `activeProject` — the sidebar lived in the
+     layout, outside `RoomProvider`, so feed/presence
+     hooks had no room context. `canvas.tsx` now only
+     holds `ClientSideSuspense` → `CanvasFlow`
+     (providers gone, same room id — project id =
+     room id).
+  4. `app/api/liveblocks-auth/route.ts`: after
+     `getOrCreateRoom`, `getFeed` → `createFeed`
+     ensures `ai-status-feed` exists per join
+     (best-effort — failures swallowed, auth never
+     blocked).
+  5. `trigger/design-agent.ts`: `broadcast` now
+     `Promise.all` of `broadcastEvent` (canvas chip
+     unchanged) + `createFeedMessage` `{text:
+     message}` to `ai-status-feed`; feed ensured at
+     task start after `getOrCreateRoom`.
+  6. `ai-sidebar.tsx`: `useFeedMessages(AI_STATUS_FEED_ID)`
+     → last message → `aiStatusMessageSchema.safeParse`
+     (unvalidated data never rendered). `useOthers`
+     `.some(o => o.presence.thinking)` → shared
+     `isGenerating` for everyone in the room. Status
+     row above input (Loader2 while generating, Bot
+     otherwise; `text` or "Phantom AI is working…"
+     fallback — latest message only, no history).
+     `Textarea disabled` + send Button `disabled` with
+     Loader2 swap while generating; tabs/close/specs
+     stay usable.
+  7. `canvas-presence.tsx`: `Loader2 size-2.5
+     animate-spin` inside the cursor name badge when
+     `other.presence.thinking` (badge now inline-flex);
+     hidden when false/missing.
+  8. `eslint.config.mjs`: `.trigger/**` added to
+     `globalIgnores` — dev-worker build bundles in
+     `.trigger/tmp` were being linted (100+ false
+     errors). Real-source lint is clean except
+     pre-existing `ctx` warning in `trigger/example.ts`.
+  Verified: `npm run build` + `npm run lint` pass.
+
+- `context/feature-specs/23-design-agent-logic.md` —
+  1. `trigger/design-agent.ts`: `generateObject`
+     (Gemini `gemini-3.8-flash` via `createGoogle`,
+     `GOOGLE_AI_API_KEY ?? GEMINI_API_KEY`; also added
+     to `.env` — dev worker reads `.env` not
+     `.env.local`) → zod discriminated-union plan of
+     canvas actions (add/move/resize/update/delete
+     node, add/delete edge). NOTE: Gemini rejects
+     numeric min/max/int + array caps ("too many
+     states") — schema stays plain; `planOperations`
+     enforces limits (≤50 actions, ≤20 new nodes,
+     shape/color clamp to `NODE_SHAPES`/`NODE_COLORS`,
+     size clamp 64×48–640), resolves `ref`→new ids,
+     dedupes edges, cascades node deletes to attached
+     edges, auto-grids unpositioned nodes right of
+     existing bounds (300×180 spacing). Snapshot via
+     read-only `mutateFlow` (`@liveblocks/react-flow/node`,
+     `client: liveblocks`, storageKey "flow"); all ops
+     applied in ONE `mutateFlow` call — the package's
+     own server mutation util. `getOrCreateRoom` first
+     (unopened rooms exist). Presence: `setPresence`
+     userId `phantom-ai` + userInfo (name/color),
+     `{cursor, thinking, status}` + ttl 120s, cursor
+     moves per-op during apply; cleared at end
+     (thinking:false, ttl 2s — auto-expires). Status
+     feed: `broadcastEvent` `{type:"design-agent",
+     status, message}` at start/processing/applying/
+     complete/error; `metadata.set` stage+result.
+     Errors: catch → error broadcast + presence clear
+     → rethrow (retries intact).
+  2. `liveblocks.config.ts`: `Presence.status?`,
+     `RoomEvent` design-agent union.
+  3. `components/editor/canvas-agent-status.tsx`
+     (new): `useEventListener` chip (Panel top-left,
+     Bot + message + Loader2 spin while working,
+     CircleCheck/CircleAlert terminal, 6s auto-hide);
+     mounted in `canvas-flow.tsx`.
+  4. `canvas-presence.tsx`: `presence.status` text in
+     cursor name badge; `animate-ping` `bg-accent-ai`
+     dot on avatar when `presence.thinking`
+     (overflow-visible + inner overflow-hidden wrap).
+  5. `zod@4.6.7` added to deps (was transitive-only).
+  Verified: CLI trigger → dev worker → COMPLETED
+  (5 nodes + 6 edges in `flow` storage — canvasNode/
+  canvasEdge shape, palette colors, labeled directed
+  edges). First attempt failed on Gemini schema
+  bounds → fixed (plain schema). `npm run build`
+  passes.
+
+- `context/feature-specs/22-design-agent-api.md` —
+  backend wiring for design generation via Trigger.dev:
+  `POST /api/ai/design` triggers the `design-agent`
+  task and stores a `TaskRun`; `POST /api/ai/design/token`
+  verifies run ownership and returns a run-scoped public
+  token; `trigger/design-agent.ts` echoes its input.
+  No AI calls, node/edge generation, or canvas updates.
+  COMPLETE — awaiting next spec.
+
+## Completed
+
+- `context/feature-specs/22-design-agent-api.md` —
+  1. `prisma/models/task-run.prisma`: `TaskRun`
+     (`id`, `runId` unique, `projectId`, `userId`,
+     `createdAt`; `@@index([runId])`,
+     `@@index([userId, projectId])`). Migration
+     `20261216184914_add_task_run` applied.
+  2. `POST /api/ai/design` (`app/api/ai/design/route.ts`):
+     validates `prompt`/`roomId`/`projectId` (400),
+     Clerk identity (401), owner-or-collaborator via
+     `getAccessibleProject` (403); triggers
+     `design-agent` with `tasks.trigger<typeof
+     designAgent>` (type-only import), stores
+     `TaskRun`, returns `{ runId }` (201).
+  3. `POST /api/ai/design/token`
+     (`app/api/ai/design/token/route.ts`): validates
+     `runId` (400), Clerk auth (401), `TaskRun` must
+     exist and belong to the caller (else 404); returns
+     `{ token }` from `auth.createPublicToken` scoped to
+     `read.runs: [runId]`.
+  4. `trigger/design-agent.ts`: plain `task` (id
+     `design-agent`, same SDK setup as `example.ts`),
+     payload `{ prompt, roomId }`, logs and echoes it.
+  Verified: SDK trigger → local dev worker →
+  COMPLETED with echoed output; TaskRun stored; scoped
+  token reads the run (200). `npm run build` passes.
+  Note: `trigger.dev dev` needs `--skip-update-check`
+  while `@trigger.dev/react-hooks` is `^4.9.9` (CLI
+  wants exact 4.9.9 pins).
+
+- Trigger.dev installed — `trigger.config.ts`
+  (project `proj_gykfbicafnqpxcyeteyw`, Phantom AI /
+  Regulus org, `dirs: ["trigger"]`, node-24),
+  `@trigger.dev/sdk` + `@trigger.dev/build` 4.9.9.
+  `trigger/example.ts` scaffolded hourly scheduled
+  task, hardened for manual JSON triggers via
+  `new Date()` wraps. MCP server installed
+  project-scope (`.mcp.json`, `.vscode/mcp.json`,
+  `.gemini/settings.json`, dev-only, project ref);
+  agent skills in `.agents/skills` + `.devin/skills`,
+  AGENTS.md TRIGGER.DEV SKILLS block. `.env.local`:
+  `TRIGGER_PROJECT_REF` set, `TRIGGER_SECRET_KEY`
+  empty — create a dev API key (Trigger-only access)
+  in the dashboard when app code starts calling
+  `tasks.trigger()`. Verified end-to-end: CLI
+  `tasks trigger` → local dev worker → COMPLETED.
 
 - `context/current-issues.md` —
   Save button: `components/editor/save-button.tsx`

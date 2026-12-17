@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Trigger.dev dev-worker build artifacts (already gitignored):
+    ".trigger/**",
   ]),
 ]);
 

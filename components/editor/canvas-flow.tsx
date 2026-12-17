@@ -31,6 +31,7 @@ import {
 import { useCanvasAutosave } from "@/hooks/use-canvas-autosave"
 import { isEditableTarget } from "@/hooks/use-keyboard-shortcuts"
 
+import { CanvasAgentStatus } from "./canvas-agent-status"
 import { CanvasControls } from "./canvas-controls"
 import { CanvasPresence } from "./canvas-presence"
 import {
@@ -304,6 +305,7 @@ function Flow({
             <ShapePanel />
           </Panel>
           <CanvasPresence />
+          <CanvasAgentStatus />
         </ReactFlow>
       </div>
     </EdgeEditingContext.Provider>
