@@ -1,3 +1,4 @@
+import { prismaExtension } from "@trigger.dev/build/extensions/prisma";
 import { defineConfig } from "@trigger.dev/sdk";
 
 export default defineConfig({
@@ -17,6 +18,9 @@ export default defineConfig({
       factor: 2,
       randomize: true,
     },
+  },
+  build: {
+    extensions: [prismaExtension({ mode: "modern" })],
   },
   dirs: ["trigger"],
 });

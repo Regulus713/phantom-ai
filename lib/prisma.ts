@@ -20,7 +20,12 @@ function createPrismaClient(): PrismaClient {
   return new PrismaClient({ adapter: new PrismaPg(url) });
 }
 
-export const prisma = globalForPrisma.prisma ?? createPrismaClient();
+// After `prisma generate`, dev HMR reloads PrismaClient as a new class; a
+// client cached from the previous generation lacks newly added models.
+export const prisma =
+  globalForPrisma.prisma instanceof PrismaClient
+    ? globalForPrisma.prisma
+    : createPrismaClient();
 
 if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;

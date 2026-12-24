@@ -9,16 +9,206 @@ for current goal, give a description of what needs to be done.
 
 ## Current Phase
 
-- In progress
+- `context/feature-specs/29-spec-ui-integration.md` —
+  editor Specs tab list, Markdown preview, and download
+  integration complete.
 
 ## Current Goal
 
-- `context/feature-specs/26-design-agent-frontend.md` —
-  sidebar submits prompts → `POST /api/ai/design` →
-  `useRealtimeRun` tracking → AI reply in `ai-chat`.
-  COMPLETE — awaiting next spec.
+- `context/feature-specs/29-spec-ui-integration.md` —
+  show persisted project specs in the existing AI sidebar,
+  preview their Markdown through application routes, and let
+  the browser download them securely. COMPLETE — awaiting
+  next spec.
 
 ## Completed
+
+- `context/feature-specs/29-spec-ui-integration.md` — root-cause
+  fix for "Could not load specs.":
+  1. Cause: `GET /api/projects/[projectId]/specs` threw
+     `TypeError: Cannot read properties of undefined (reading
+     'findMany')` (dev log). The dev server (started before the
+     feature-28 `prisma generate`) kept serving the
+     `PrismaClient` instance cached on `globalThis`, which
+     predates the `ProjectSpec` model, so `prisma.projectSpec`
+     was `undefined`. HMR reloaded the regenerated client class,
+     but `lib/prisma.ts` reused the stale instance.
+  2. `lib/prisma.ts`: the dev cache is reused only when it is an
+     `instanceof` the currently loaded `PrismaClient`; after a
+     regeneration a fresh client is created and re-cached. No UI,
+     API, or schema changes were needed — list, preview dialog,
+     and download wiring already match the spec.
+  Verified: `npx tsc --noEmit`, `eslint lib/prisma.ts`, and
+  `npm run build` pass.
+
+- Specs tab Generate Spec wiring (user-approved follow-up; spec
+  27 excluded frontend and spec 29 excluded generation):
+  1. `hooks/use-spec-generation.ts` (new): on demand reads the
+     room's `flow` storage (`root.toJSON()`, the
+     `useLiveblocksFlow` default key) and the AI chat feed,
+     validates them with the existing `specNodeSchema` /
+     `specEdgeSchema` / `aiChatMessageSchema`, posts to
+     `POST /api/ai/spec`, fetches the run-scoped token from
+     `POST /api/ai/spec/token`, and follows the run with
+     `useRealtimeRun` (`payload`/`output` skipped, so no spec
+     content reaches the client). Exposes `generate`,
+     `generating`, and `error`.
+  2. `hooks/use-project-specs.ts`: adds `reload()` (version
+     counter in the effect deps); existing list stays visible
+     while refetching.
+  3. `components/editor/specs-tab.tsx`: Generate Spec button
+     calls `generate`, shows a spinner and "Generating spec…"
+     while running, shows an inline error on failure, and
+     reloads the list when the run succeeds.
+  No backend, schema, or global-state changes. Verified:
+  `npx tsc --noEmit`, eslint on changed files, and
+  `npm run build` pass; the storage snapshot schema parsed the
+  live `flow` documents of two existing project rooms
+  (10 nodes/9 edges and 3 nodes/2 edges).
+
+- `context/feature-specs/29-spec-ui-integration.md` —
+  1. `app/api/projects/[projectId]/specs/route.ts` (new):
+     thin read-only metadata prerequisite. Feature 29 assumed
+     an existing ProjectSpec list API, but feature 28 had only
+     shipped the download route; this endpoint completes that
+     presumed API surface without changing generation or
+     persistence behavior. GET applies the same identity,
+     project-existence, and owner/collaborator checks as the
+     download route; returns newest-first `{specs}` containing
+     only `id`, derived `filename` (`spec-{id}.md`), and ISO
+     `createdAt`; `filePath`/Blob URL is never serialized;
+     response is `Cache-Control: private, no-store`.
+  2. `types/specs.ts` (new): Zod `projectSpecSummarySchema`
+     and `{specs}` response schema shared with the client;
+     `lib/specs.ts` centralizes the download path and compact
+     timestamp formatting.
+  3. `hooks/use-project-specs.ts` (new): local client-side
+     metadata fetch matching existing hooks patterns —
+     validates the unknown response with Zod, exposes
+     loading/error/list state, ignores late responses, and
+     aborts on cleanup/project change. No global state added.
+  4. `components/editor/specs-tab.tsx` (new): replaces the
+     demo spec card while preserving the existing Specs-tab
+     layout and Generate Spec button. Shows loading, error,
+     empty, and compact scrollable list states; each row is a
+     keyboard-focusable preview button displaying filename and
+     localized `createdAt`, plus a separate secure download
+     link. Download links navigate to the application endpoint
+     without a forcing `download` attribute so error responses
+     cannot be saved as Markdown; successful responses rely on
+     the route's attachment disposition and correct filename.
+  5. `components/editor/spec-preview-dialog.tsx` (new):
+     shadcn `Dialog`/`ScrollArea` preview opened for the
+     selected spec. Markdown is fetched only through the
+     authenticated application download endpoint, never Blob;
+     response body is held only in dialog-local ephemeral
+     state, aborted on cleanup, and discarded when the dialog
+     unmounts. Renders Markdown with `react-markdown` +
+     `remark-gfm` using existing design tokens for headings,
+     text, code, tables, links, lists, and blockquotes.
+     Includes explicit Close and Download actions; Base UI
+     dialog supplies focus management, backdrop dismissal, and
+     Escape keyboard close.
+  6. `components/editor/ai-sidebar.tsx`: Specs tab now mounts
+     `SpecsTab` keyed by `roomId` (the project id), preserving
+     the existing sidebar, tabs, positioning, and AI Architect
+     behavior.
+  7. `package.json`: added `react-markdown@^10.1.0` and
+     `remark-gfm@^4.0.1` for safe Markdown/GFM rendering.
+  8. `context/architecture.md`: invariant added documenting
+     that private Blob artifact content is consumed through
+     authenticated application routes rather than client-side
+     Blob URLs.
+  Scope notes: no generation, persistence, canvas, realtime,
+  or global-state behavior was added. The pre-existing
+  Generate Spec button remains unwired because triggering spec
+  generation is outside feature 29; automatic list refresh
+  after a future generation flow is also left to that future
+  integration. Verified: `npx tsc --noEmit`, `npm run lint`,
+  and `npm run build` pass; a Node render smoke test confirmed
+  `react-markdown` + `remark-gfm` render headings and tables.
+
+- `context/feature-specs/28-specs-presistence-download.md` —
+  1. `prisma/models/project-spec.prisma` (new): `ProjectSpec`
+     (`id` cuid default, required `projectId` relation to
+     `Project` with cascade delete, `filePath`, `createdAt`,
+     `@@index([projectId,createdAt])`); `Project.specs`
+     back-relation added. Migration
+     `20261224040155_add_project_spec` applied; client regenerated.
+  2. `trigger/generate-spec.ts`: after Gemini returns nonempty
+     Markdown, generates a UUID spec id, uploads Markdown to
+     private Vercel Blob at `specs/{projectId}/{specId}.md`
+     with `text/markdown`, then creates the `ProjectSpec` row
+     with `filePath=blob.url` (same blob-first → metadata
+     pattern as canvas; orphaned blob deleted if metadata
+     create fails). Adds `persisting` run metadata before the
+     existing done/complete transition; task output remains
+     plain Markdown.
+  3. `trigger.config.ts`: `prismaExtension({mode:"modern"})`
+     added because the Prisma 7 client is now used inside a
+     Trigger.dev task.
+  4. `lib/project-access.ts`: owner/collaborator check factored
+     into reusable `hasProjectAccess` with no behavior change
+     to `getAccessibleProject`.
+  5. `app/api/projects/[projectId]/specs/[specId]/download/
+     route.ts` (new): GET → 401 unauthenticated, 404 missing
+     project, 403 owner/collaborator access failure, 404
+     missing/cross-project/incomplete spec; fetches
+     `ProjectSpec.filePath` through private Blob `get` and
+     streams it as `text/markdown; charset=utf-8` with
+     `Content-Disposition: attachment` + `Cache-Control:
+     private, no-store`. Blob URL is never exposed. No
+     `Content-Length` is copied because private Blob streaming
+     can report size 0/omit length even when content exists.
+  6. `context/architecture.md`: spec-generation output line
+     corrected from filesystem to Vercel Blob (matching the
+     already-documented storage model).
+  Verified: `npx prisma validate`, `npx tsc --noEmit`,
+  `npm run lint`, and `npm run build` pass. Live run
+  `run_06hachep02k9favlhdmigu2ka2` completed on worker version
+  `20261224.9`; after adding the Prisma extension, the dev
+  worker reloaded `generate-spec` on `20261224.11`. Database/blob
+  verification found the new row in `generation-test-l1flzv`,
+  a private Blob URL containing the spec id, pathname
+  `specs/generation-test-l1flzv/{specId}.md`, content type
+  `text/markdown`, and Markdown beginning `# Technical
+  Specification` (4301 chars). Test artifact remains in the
+  generation-test project.
+
+- `context/feature-specs/27-spec-generation-flow.md` —
+  1. `types/spec-generation.ts` (new): shared Zod contract —
+     `specGenerationRequestSchema` (`roomId`, `chatHistory`
+     using the existing `aiChatMessageSchema`, `nodes`,
+     `edges`) and `generateSpecPayloadSchema` extending it
+     with the server-derived `projectId`. Canvas node/edge
+     schemas validate ids, positions/endpoints, and optional
+     labels/shape/color while stripping unrelated React Flow
+     fields.
+  2. `app/api/ai/spec/route.ts`: auth via
+     `getCurrentIdentity`, Zod body validation (400), access
+     resolved with `getAccessibleProject(roomId, identity)`
+     (403; client-supplied `projectId` ignored), triggers
+     `generate-spec` with `project.id`, stores `TaskRun`
+     `{runId, projectId, userId}`, returns `{runId}` (201).
+  3. `app/api/ai/spec/token/route.ts`: Clerk auth + Zod
+     `runId` validation, `TaskRun` must exist and belong to
+     the caller else 404, returns a run-scoped public token
+     with `expirationTime: "1h"`.
+  4. `trigger/generate-spec.ts`: `schemaTask` id
+     `generate-spec`, Gemini `gemini-3.5-flash-lite` via
+     `createGoogle` + `generateText` (same key fallback and
+     minimal-thinking provider options as the design agent),
+     compact canvas/chat prompt, metadata `stage`/`status`
+     transitions starting → generating → done/complete or
+     error, structured logging, errors rethrown for retries.
+     Output is a trimmed plain Markdown string; empty output
+     throws. No spec persistence or frontend logic added per
+     scope limits.
+  Verified: `npm run lint`, `npx tsc --noEmit`, and
+  `npm run build` pass; Trigger dev worker registered
+  `generate-spec`; live dev run
+  `run_06hac5nlbqmt3t5s3i451934a2` completed with Markdown
+  output and metadata `{stage:"done",status:"complete"}`.
 
 - Design agent latency pass (reversible — full
   before/after + revert steps in
@@ -844,9 +1034,7 @@ for current goal, give a description of what needs to be done.
 
 ## Open Questions
 
-- `context/architecture.md` is still a template —
-  stack, boundaries, storage model, auth model, and
-  invariants need to be filled in.
+- None.
 
 ## Architecture Decisions
 

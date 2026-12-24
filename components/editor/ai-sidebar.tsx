@@ -8,7 +8,7 @@ import {
   useSelf,
 } from "@liveblocks/react"
 import { useRealtimeRun } from "@trigger.dev/react-hooks"
-import { Bot, Download, FileText, Loader2, Send, X } from "lucide-react"
+import { Bot, Loader2, Send, X } from "lucide-react"
 
 import type { designAgent } from "@/trigger/design-agent"
 
@@ -28,6 +28,8 @@ import {
   aiChatMessageSchema,
   aiStatusMessageSchema,
 } from "@/types/tasks"
+
+import { SpecsTab } from "./specs-tab"
 
 interface AiSidebarProps {
   isOpen: boolean
@@ -311,35 +313,9 @@ function AiSidebar({ isOpen, onClose, roomId }: AiSidebarProps) {
         </TabsContent>
         <TabsContent
           value="specs"
-          className="min-h-0 flex-1 overflow-y-auto"
+          className="flex min-h-0 flex-1 flex-col"
         >
-          <div className="space-y-3 p-4">
-            <Button className="w-full bg-accent-ai text-white hover:bg-accent-ai/90">
-              Generate Spec
-            </Button>
-            <div className="space-y-2 rounded-xl border border-surface-border bg-elevated p-3">
-              <div className="flex items-center gap-2">
-                <FileText className="size-4 shrink-0 text-accent-ai-text" />
-                <span className="truncate text-sm font-medium text-copy-primary">
-                  system-spec.md
-                </span>
-              </div>
-              <p className="line-clamp-3 text-xs text-copy-muted">
-                Demo spec — generated documents will summarize the
-                canvas architecture, components, data flow, and API
-                surface here.
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled
-                className="w-full"
-              >
-                <Download className="size-4" />
-                Download
-              </Button>
-            </div>
-          </div>
+          <SpecsTab key={roomId} projectId={roomId} />
         </TabsContent>
       </Tabs>
     </aside>
