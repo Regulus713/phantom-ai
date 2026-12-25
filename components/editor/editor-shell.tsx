@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button"
 import { AiSidebar } from "./ai-sidebar"
 import { EditorNavbar } from "./editor-navbar"
 import { ProjectSidebar } from "./project-sidebar"
+import { RoomShell } from "./room-shell"
 import { SaveButton } from "./save-button"
 import { ShareDialog } from "./share-dialog"
 import { applyCanvasTemplate } from "./starter-templates"
@@ -95,7 +96,18 @@ function EditorShell({
           ) : undefined
         }
       />
-      <main className="relative min-h-0 flex-1">{children}</main>
+      {activeProject ? (
+        <RoomShell roomId={activeProject.id}>
+          <main className="relative min-h-0 flex-1">{children}</main>
+          <AiSidebar
+            isOpen={aiOpen}
+            onClose={() => setAiOpen(false)}
+            roomId={activeProject.id}
+          />
+        </RoomShell>
+      ) : (
+        <main className="relative min-h-0 flex-1">{children}</main>
+      )}
       <ProjectSidebar
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
@@ -103,9 +115,6 @@ function EditorShell({
         sharedProjects={sharedProjects}
         activeProjectId={segment}
       />
-      {activeProject && (
-        <AiSidebar isOpen={aiOpen} onClose={() => setAiOpen(false)} />
-      )}
       {activeProject && (
         <StarterTemplatesModal
           open={templatesOpen}

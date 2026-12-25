@@ -22,6 +22,26 @@ export async function getCurrentIdentity(): Promise<CurrentIdentity | null> {
   };
 }
 
+export async function hasProjectAccess(
+  project: Project,
+  identity: CurrentIdentity,
+): Promise<boolean> {
+  if (project.ownerId === identity.userId) {
+    return true;
+  }
+  if (!identity.email) {
+    return false;
+  }
+
+  const membership = await prisma.projectCollaborator.findUnique({
+    where: {
+      projectId_email: { projectId: project.id, email: identity.email },
+    },
+  });
+
+  return Boolean(membership);
+}
+
 export async function getAccessibleProject(
   projectId: string,
   identity: CurrentIdentity,
@@ -32,16 +52,6 @@ export async function getAccessibleProject(
   if (!project) {
     return null;
   }
-  if (project.ownerId === identity.userId) {
-    return project;
-  }
-  if (!identity.email) {
-    return null;
-  }
 
-  const membership = await prisma.projectCollaborator.findUnique({
-    where: { projectId_email: { projectId, email: identity.email } },
-  });
-
-  return membership ? project : null;
+  return (await hasProjectAccess(project, identity)) ? project : null;
 }

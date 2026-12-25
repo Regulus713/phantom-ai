@@ -57,7 +57,7 @@
 
 - Input: current canvas graph and project context.
 - Execution: durable background task via Trigger.dev.
-- Output: Markdown technical spec saved to the filesystem and linked to the project in the database.
+- Output: Markdown technical spec saved to Vercel Blob and linked to the project in the database.
 
 ## Invariants
 
@@ -66,3 +66,4 @@
 3. Auth and ownership are enforced at every mutation boundary.
 4. Client components are used only where browser interactivity or real-time state requires them.
 5. The canvas schema must remain consistent between user-created content and imported templates.
+6. Private Blob artifact content is consumed through authenticated application routes; clients never use stored Blob URLs directly.

@@ -9,14 +9,488 @@ for current goal, give a description of what needs to be done.
 
 ## Current Phase
 
-- In progress
+- `context/feature-specs/29-spec-ui-integration.md` —
+  editor Specs tab list, Markdown preview, and download
+  integration complete.
 
 ## Current Goal
 
-- current-issues.md fixes — COMPLETE.
-  Awaiting next spec.
+- `context/feature-specs/29-spec-ui-integration.md` —
+  show persisted project specs in the existing AI sidebar,
+  preview their Markdown through application routes, and let
+  the browser download them securely. COMPLETE — awaiting
+  next spec.
 
 ## Completed
+
+- Dev-environment fix for the pg SSL warning reported in
+  `context/current-issues.md` (no code or schema changes):
+  1. Cause: `DATABASE_URL` ended with `sslmode=require`, and
+     `pg-connection-string` v2 (via `pg` v8, used by
+     `@prisma/adapter-pg` in `lib/prisma.ts`) emits a one-time
+     process warning because `require`/`prefer`/`verify-ca` are
+     deprecated aliases for `verify-full`. Next.js dev surfaced
+     the process warning in the overlay as a "Console Error"
+     attributed to `EditorLayout`.
+  2. Fix: `sslmode=require` → `sslmode=verify-full` in `.env`
+     and `.env.local`. Behavior is identical (pg v8 already
+     treats `require` as `verify-full`) and the app is future-
+     proofed for pg v9, where `require` weakens to libpq
+     semantics.
+  Verified: parsing emits zero warnings and a live
+  `SELECT 1` against the database succeeds over `verify-full`.
+  Note: a regenerated Prisma Postgres connection string will
+  ship with `sslmode=require` again; re-apply the edit if the
+  URL is ever rotated.
+
+- `context/feature-specs/29-spec-ui-integration.md` — root-cause
+  fix for "Could not load specs.":
+  1. Cause: `GET /api/projects/[projectId]/specs` threw
+     `TypeError: Cannot read properties of undefined (reading
+     'findMany')` (dev log). The dev server (started before the
+     feature-28 `prisma generate`) kept serving the
+     `PrismaClient` instance cached on `globalThis`, which
+     predates the `ProjectSpec` model, so `prisma.projectSpec`
+     was `undefined`. HMR reloaded the regenerated client class,
+     but `lib/prisma.ts` reused the stale instance.
+  2. `lib/prisma.ts`: the dev cache is reused only when it is an
+     `instanceof` the currently loaded `PrismaClient`; after a
+     regeneration a fresh client is created and re-cached. No UI,
+     API, or schema changes were needed — list, preview dialog,
+     and download wiring already match the spec.
+  Verified: `npx tsc --noEmit`, `eslint lib/prisma.ts`, and
+  `npm run build` pass.
+
+- Specs tab Generate Spec wiring (user-approved follow-up; spec
+  27 excluded frontend and spec 29 excluded generation):
+  1. `hooks/use-spec-generation.ts` (new): on demand reads the
+     room's `flow` storage (`root.toJSON()`, the
+     `useLiveblocksFlow` default key) and the AI chat feed,
+     validates them with the existing `specNodeSchema` /
+     `specEdgeSchema` / `aiChatMessageSchema`, posts to
+     `POST /api/ai/spec`, fetches the run-scoped token from
+     `POST /api/ai/spec/token`, and follows the run with
+     `useRealtimeRun` (`payload`/`output` skipped, so no spec
+     content reaches the client). Exposes `generate`,
+     `generating`, and `error`.
+  2. `hooks/use-project-specs.ts`: adds `reload()` (version
+     counter in the effect deps); existing list stays visible
+     while refetching.
+  3. `components/editor/specs-tab.tsx`: Generate Spec button
+     calls `generate`, shows a spinner and "Generating spec…"
+     while running, shows an inline error on failure, and
+     reloads the list when the run succeeds.
+  No backend, schema, or global-state changes. Verified:
+  `npx tsc --noEmit`, eslint on changed files, and
+  `npm run build` pass; the storage snapshot schema parsed the
+  live `flow` documents of two existing project rooms
+  (10 nodes/9 edges and 3 nodes/2 edges).
+
+- `context/feature-specs/29-spec-ui-integration.md` —
+  1. `app/api/projects/[projectId]/specs/route.ts` (new):
+     thin read-only metadata prerequisite. Feature 29 assumed
+     an existing ProjectSpec list API, but feature 28 had only
+     shipped the download route; this endpoint completes that
+     presumed API surface without changing generation or
+     persistence behavior. GET applies the same identity,
+     project-existence, and owner/collaborator checks as the
+     download route; returns newest-first `{specs}` containing
+     only `id`, derived `filename` (`spec-{id}.md`), and ISO
+     `createdAt`; `filePath`/Blob URL is never serialized;
+     response is `Cache-Control: private, no-store`.
+  2. `types/specs.ts` (new): Zod `projectSpecSummarySchema`
+     and `{specs}` response schema shared with the client;
+     `lib/specs.ts` centralizes the download path and compact
+     timestamp formatting.
+  3. `hooks/use-project-specs.ts` (new): local client-side
+     metadata fetch matching existing hooks patterns —
+     validates the unknown response with Zod, exposes
+     loading/error/list state, ignores late responses, and
+     aborts on cleanup/project change. No global state added.
+  4. `components/editor/specs-tab.tsx` (new): replaces the
+     demo spec card while preserving the existing Specs-tab
+     layout and Generate Spec button. Shows loading, error,
+     empty, and compact scrollable list states; each row is a
+     keyboard-focusable preview button displaying filename and
+     localized `createdAt`, plus a separate secure download
+     link. Download links navigate to the application endpoint
+     without a forcing `download` attribute so error responses
+     cannot be saved as Markdown; successful responses rely on
+     the route's attachment disposition and correct filename.
+  5. `components/editor/spec-preview-dialog.tsx` (new):
+     shadcn `Dialog`/`ScrollArea` preview opened for the
+     selected spec. Markdown is fetched only through the
+     authenticated application download endpoint, never Blob;
+     response body is held only in dialog-local ephemeral
+     state, aborted on cleanup, and discarded when the dialog
+     unmounts. Renders Markdown with `react-markdown` +
+     `remark-gfm` using existing design tokens for headings,
+     text, code, tables, links, lists, and blockquotes.
+     Includes explicit Close and Download actions; Base UI
+     dialog supplies focus management, backdrop dismissal, and
+     Escape keyboard close.
+  6. `components/editor/ai-sidebar.tsx`: Specs tab now mounts
+     `SpecsTab` keyed by `roomId` (the project id), preserving
+     the existing sidebar, tabs, positioning, and AI Architect
+     behavior.
+  7. `package.json`: added `react-markdown@^10.1.0` and
+     `remark-gfm@^4.0.1` for safe Markdown/GFM rendering.
+  8. `context/architecture.md`: invariant added documenting
+     that private Blob artifact content is consumed through
+     authenticated application routes rather than client-side
+     Blob URLs.
+  Scope notes: no generation, persistence, canvas, realtime,
+  or global-state behavior was added. The pre-existing
+  Generate Spec button remains unwired because triggering spec
+  generation is outside feature 29; automatic list refresh
+  after a future generation flow is also left to that future
+  integration. Verified: `npx tsc --noEmit`, `npm run lint`,
+  and `npm run build` pass; a Node render smoke test confirmed
+  `react-markdown` + `remark-gfm` render headings and tables.
+
+- `context/feature-specs/28-specs-presistence-download.md` —
+  1. `prisma/models/project-spec.prisma` (new): `ProjectSpec`
+     (`id` cuid default, required `projectId` relation to
+     `Project` with cascade delete, `filePath`, `createdAt`,
+     `@@index([projectId,createdAt])`); `Project.specs`
+     back-relation added. Migration
+     `20261224040155_add_project_spec` applied; client regenerated.
+  2. `trigger/generate-spec.ts`: after Gemini returns nonempty
+     Markdown, generates a UUID spec id, uploads Markdown to
+     private Vercel Blob at `specs/{projectId}/{specId}.md`
+     with `text/markdown`, then creates the `ProjectSpec` row
+     with `filePath=blob.url` (same blob-first → metadata
+     pattern as canvas; orphaned blob deleted if metadata
+     create fails). Adds `persisting` run metadata before the
+     existing done/complete transition; task output remains
+     plain Markdown.
+  3. `trigger.config.ts`: `prismaExtension({mode:"modern"})`
+     added because the Prisma 7 client is now used inside a
+     Trigger.dev task.
+  4. `lib/project-access.ts`: owner/collaborator check factored
+     into reusable `hasProjectAccess` with no behavior change
+     to `getAccessibleProject`.
+  5. `app/api/projects/[projectId]/specs/[specId]/download/
+     route.ts` (new): GET → 401 unauthenticated, 404 missing
+     project, 403 owner/collaborator access failure, 404
+     missing/cross-project/incomplete spec; fetches
+     `ProjectSpec.filePath` through private Blob `get` and
+     streams it as `text/markdown; charset=utf-8` with
+     `Content-Disposition: attachment` + `Cache-Control:
+     private, no-store`. Blob URL is never exposed. No
+     `Content-Length` is copied because private Blob streaming
+     can report size 0/omit length even when content exists.
+  6. `context/architecture.md`: spec-generation output line
+     corrected from filesystem to Vercel Blob (matching the
+     already-documented storage model).
+  Verified: `npx prisma validate`, `npx tsc --noEmit`,
+  `npm run lint`, and `npm run build` pass. Live run
+  `run_06hachep02k9favlhdmigu2ka2` completed on worker version
+  `20261224.9`; after adding the Prisma extension, the dev
+  worker reloaded `generate-spec` on `20261224.11`. Database/blob
+  verification found the new row in `generation-test-l1flzv`,
+  a private Blob URL containing the spec id, pathname
+  `specs/generation-test-l1flzv/{specId}.md`, content type
+  `text/markdown`, and Markdown beginning `# Technical
+  Specification` (4301 chars). Test artifact remains in the
+  generation-test project.
+
+- `context/feature-specs/27-spec-generation-flow.md` —
+  1. `types/spec-generation.ts` (new): shared Zod contract —
+     `specGenerationRequestSchema` (`roomId`, `chatHistory`
+     using the existing `aiChatMessageSchema`, `nodes`,
+     `edges`) and `generateSpecPayloadSchema` extending it
+     with the server-derived `projectId`. Canvas node/edge
+     schemas validate ids, positions/endpoints, and optional
+     labels/shape/color while stripping unrelated React Flow
+     fields.
+  2. `app/api/ai/spec/route.ts`: auth via
+     `getCurrentIdentity`, Zod body validation (400), access
+     resolved with `getAccessibleProject(roomId, identity)`
+     (403; client-supplied `projectId` ignored), triggers
+     `generate-spec` with `project.id`, stores `TaskRun`
+     `{runId, projectId, userId}`, returns `{runId}` (201).
+  3. `app/api/ai/spec/token/route.ts`: Clerk auth + Zod
+     `runId` validation, `TaskRun` must exist and belong to
+     the caller else 404, returns a run-scoped public token
+     with `expirationTime: "1h"`.
+  4. `trigger/generate-spec.ts`: `schemaTask` id
+     `generate-spec`, Gemini `gemini-3.5-flash-lite` via
+     `createGoogle` + `generateText` (same key fallback and
+     minimal-thinking provider options as the design agent),
+     compact canvas/chat prompt, metadata `stage`/`status`
+     transitions starting → generating → done/complete or
+     error, structured logging, errors rethrown for retries.
+     Output is a trimmed plain Markdown string; empty output
+     throws. No spec persistence or frontend logic added per
+     scope limits.
+  Verified: `npm run lint`, `npx tsc --noEmit`, and
+  `npm run build` pass; Trigger dev worker registered
+  `generate-spec`; live dev run
+  `run_06hac5nlbqmt3t5s3i451934a2` completed with Markdown
+  output and metadata `{stage:"done",status:"complete"}`.
+
+- Design agent latency pass (reversible — full
+  before/after + revert steps in
+  `context/performance-tuning.md`), all in
+  `trigger/design-agent.ts`:
+  1. `GEMINI_MODEL` → `gemini-3.5-flash-lite`
+     (latency-optimized, largest free-tier quota;
+     gemini-2.5 deprecated, 3.8-flash free tier
+     only 20 req/day).
+  2. `generateObject` gets `providerOptions.google.
+     thinkingConfig.thinkingLevel: "minimal"` — 3.x
+     models use thinking LEVELS (budget 0
+     unsupported); dominant latency cost removed,
+     fewer metered tokens per call.
+  3. Apply-loop presence writes now fire-and-forget
+     into `pendingPresence[]` + `Promise.allSettled`
+     before mutation end — was N sequential REST
+     round-trips. The allSettled gate is required:
+     a late `thinking:true` write (120s ttl) after
+     the completion clear would lock the sidebar
+     input for 2 minutes.
+  Verified: `npm run build` + `npm run lint` pass.
+  Watch-items: plan quality on complex prompts (try
+  "low" before reverting), AI cursor smoothness.
+
+- `context/feature-specs/26-design-agent-frontend.md` —
+  1. `app/api/ai/design/route.ts`: `projectId` now
+     optional (falls back to `roomId` — project id =
+     room id); response is `{runId, publicToken}`
+     (201) — mints `triggerAuth.createPublicToken`
+     scoped `read.runs:[runId]` inline so the client
+     needs no second call. Standalone `/token` route
+     untouched.
+  2. `editor-shell.tsx`: `AiSidebar` gets
+     `roomId={activeProject.id}`.
+  3. `ai-sidebar.tsx` submit flow: send → push user
+     message to `ai-chat` → `POST /api/ai/design`
+     `{prompt, roomId}` → validate `{runId,
+     publicToken}` strings → `setActiveRun`; draft
+     clears on full success; POST failure pushes
+     assistant error message into `ai-chat` ("Show
+     errors as messages in ai-chat feed").
+  4. Run tracking: `useRealtimeRun<typeof
+     designAgent>(activeRun?.runId, {accessToken:
+     publicToken, enabled: !!activeRun, skipColumns:
+     ["payload","output"]})` (type-only task import —
+     client-safe). `runActive` = run set and not
+     isCompleted/isFailed/isCancelled; `isBusy =
+     isGenerating || runActive` — presence.thinking
+     covers OTHER room users (run state is local to
+     the submitter). `onComplete` pushes the final
+     assistant message to `ai-chat` (reuses latest
+     `ai-status-feed` text when it's the terminal
+     "Done…/failed" message — synced via
+     `statusTextRef` — else `isSuccess` fallback)
+     then `setActiveRun(null)`. onComplete (not an
+     effect) avoids react-hooks/set-state-in-effect.
+  5. UI recolor to spec: user bubbles `bg-success
+     text-base` (green + dark text, mine right /
+     others left), assistant `bg-elevated
+     text-copy-primary`; meta line `text-base/60` on
+     green / `text-copy-muted` on dark. Send button
+     `bg-success text-base` (disabled → built-in
+     `disabled:opacity-50`), Loader2 while `isBusy`.
+     Status strip: `mx-3 mt-3 rounded-md bg-elevated
+     text-success` compact bar with spinner +
+     latest `ai-status-feed` text, rendered ONLY
+     while `isBusy` (replaces spec-24's always-on
+     status row).
+  Verified: `npm run build` + `npm run lint` pass.
+
+- `context/feature-specs/25-sidebar-chat-feed.md` —
+  1. `types/tasks.ts`: `AI_CHAT_FEED_ID` ("ai-chat")
+     + `aiChatMessageSchema` (zod `{sender, role:
+     "user"|"assistant", content, timestamp:number}`).
+  2. `liveblocks.config.ts`: `FeedMessageData` now
+     `AiStatusMessage | AiChatMessage` — one global
+     data type for all feeds; per-feed validation
+     does the narrowing.
+  3. `liveblocks-auth` route: feed ensure looped
+     over `[AI_STATUS_FEED_ID, AI_CHAT_FEED_ID]`
+     (same getFeed→createFeed best-effort pattern).
+  4. `ai-sidebar.tsx`: local preview `messages`
+     state + canned ack REMOVED. `useFeedMessages`
+     twice — `AI_STATUS_FEED_ID` (status row,
+     unchanged) and `AI_CHAT_FEED_ID` (chat list).
+     Each chat message `safeParse`d via
+     `aiChatMessageSchema` before render (invalid
+     dropped); bubbles keep existing styling —
+     mine `sender === myName` (`useSelf(me =>
+     me.info.name)`, `useSelf` selector → null
+     until connected) right/brand, others
+     left/elevated; meta line `sender · HH:MM`
+     inside every bubble. `useCreateFeedMessage`
+     → send writes `{sender, role:"user", content,
+     timestamp: Date.now()}` to `ai-chat`; awaits
+     then clears draft on success; `sendError`
+     shows small `text-error` line under the input,
+     cleared on next keystroke or successful send;
+     `sending` state guards double-submits (button
+     disabled while sending or `isGenerating`).
+     Empty state + starter chips unchanged.
+  Verified: `npm run build` + `npm run lint` pass.
+
+- `context/feature-specs/24-ai-presence-state.md` —
+  1. `types/tasks.ts` (new): `AI_STATUS_FEED_ID`
+     ("ai-status-feed"), `aiStatusMessageSchema`
+     (zod object, optional `text`), `AiStatusMessage`.
+     Kept generic — unknown keys stripped, so future
+     design/spec writers can extend the payload.
+  2. `liveblocks.config.ts`: `FeedMessageData:
+     AiStatusMessage` added to the `Liveblocks`
+     interface (types `useFeedMessages`/`createFeedMessage`).
+  3. `components/editor/room-shell.tsx` (new):
+     `RoomErrorBoundary`+`RoomError` (moved from
+     canvas.tsx) wrapping `LiveblocksProvider` +
+     `RoomProvider` (`initialPresence {cursor:null,
+     thinking:false}`). `EditorShell` renders
+     `<main>` + `AiSidebar` inside `RoomShell` when
+     `activeProject` — the sidebar lived in the
+     layout, outside `RoomProvider`, so feed/presence
+     hooks had no room context. `canvas.tsx` now only
+     holds `ClientSideSuspense` → `CanvasFlow`
+     (providers gone, same room id — project id =
+     room id).
+  4. `app/api/liveblocks-auth/route.ts`: after
+     `getOrCreateRoom`, `getFeed` → `createFeed`
+     ensures `ai-status-feed` exists per join
+     (best-effort — failures swallowed, auth never
+     blocked).
+  5. `trigger/design-agent.ts`: `broadcast` now
+     `Promise.all` of `broadcastEvent` (canvas chip
+     unchanged) + `createFeedMessage` `{text:
+     message}` to `ai-status-feed`; feed ensured at
+     task start after `getOrCreateRoom`.
+  6. `ai-sidebar.tsx`: `useFeedMessages(AI_STATUS_FEED_ID)`
+     → last message → `aiStatusMessageSchema.safeParse`
+     (unvalidated data never rendered). `useOthers`
+     `.some(o => o.presence.thinking)` → shared
+     `isGenerating` for everyone in the room. Status
+     row above input (Loader2 while generating, Bot
+     otherwise; `text` or "Phantom AI is working…"
+     fallback — latest message only, no history).
+     `Textarea disabled` + send Button `disabled` with
+     Loader2 swap while generating; tabs/close/specs
+     stay usable.
+  7. `canvas-presence.tsx`: `Loader2 size-2.5
+     animate-spin` inside the cursor name badge when
+     `other.presence.thinking` (badge now inline-flex);
+     hidden when false/missing.
+  8. `eslint.config.mjs`: `.trigger/**` added to
+     `globalIgnores` — dev-worker build bundles in
+     `.trigger/tmp` were being linted (100+ false
+     errors). Real-source lint is clean except
+     pre-existing `ctx` warning in `trigger/example.ts`.
+  Verified: `npm run build` + `npm run lint` pass.
+
+- `context/feature-specs/23-design-agent-logic.md` —
+  1. `trigger/design-agent.ts`: `generateObject`
+     (Gemini `gemini-3.8-flash` via `createGoogle`,
+     `GOOGLE_AI_API_KEY ?? GEMINI_API_KEY`; also added
+     to `.env` — dev worker reads `.env` not
+     `.env.local`) → zod discriminated-union plan of
+     canvas actions (add/move/resize/update/delete
+     node, add/delete edge). NOTE: Gemini rejects
+     numeric min/max/int + array caps ("too many
+     states") — schema stays plain; `planOperations`
+     enforces limits (≤50 actions, ≤20 new nodes,
+     shape/color clamp to `NODE_SHAPES`/`NODE_COLORS`,
+     size clamp 64×48–640), resolves `ref`→new ids,
+     dedupes edges, cascades node deletes to attached
+     edges, auto-grids unpositioned nodes right of
+     existing bounds (300×180 spacing). Snapshot via
+     read-only `mutateFlow` (`@liveblocks/react-flow/node`,
+     `client: liveblocks`, storageKey "flow"); all ops
+     applied in ONE `mutateFlow` call — the package's
+     own server mutation util. `getOrCreateRoom` first
+     (unopened rooms exist). Presence: `setPresence`
+     userId `phantom-ai` + userInfo (name/color),
+     `{cursor, thinking, status}` + ttl 120s, cursor
+     moves per-op during apply; cleared at end
+     (thinking:false, ttl 2s — auto-expires). Status
+     feed: `broadcastEvent` `{type:"design-agent",
+     status, message}` at start/processing/applying/
+     complete/error; `metadata.set` stage+result.
+     Errors: catch → error broadcast + presence clear
+     → rethrow (retries intact).
+  2. `liveblocks.config.ts`: `Presence.status?`,
+     `RoomEvent` design-agent union.
+  3. `components/editor/canvas-agent-status.tsx`
+     (new): `useEventListener` chip (Panel top-left,
+     Bot + message + Loader2 spin while working,
+     CircleCheck/CircleAlert terminal, 6s auto-hide);
+     mounted in `canvas-flow.tsx`.
+  4. `canvas-presence.tsx`: `presence.status` text in
+     cursor name badge; `animate-ping` `bg-accent-ai`
+     dot on avatar when `presence.thinking`
+     (overflow-visible + inner overflow-hidden wrap).
+  5. `zod@4.6.7` added to deps (was transitive-only).
+  Verified: CLI trigger → dev worker → COMPLETED
+  (5 nodes + 6 edges in `flow` storage — canvasNode/
+  canvasEdge shape, palette colors, labeled directed
+  edges). First attempt failed on Gemini schema
+  bounds → fixed (plain schema). `npm run build`
+  passes.
+
+- `context/feature-specs/22-design-agent-api.md` —
+  backend wiring for design generation via Trigger.dev:
+  `POST /api/ai/design` triggers the `design-agent`
+  task and stores a `TaskRun`; `POST /api/ai/design/token`
+  verifies run ownership and returns a run-scoped public
+  token; `trigger/design-agent.ts` echoes its input.
+  No AI calls, node/edge generation, or canvas updates.
+  COMPLETE — awaiting next spec.
+
+## Completed
+
+- `context/feature-specs/22-design-agent-api.md` —
+  1. `prisma/models/task-run.prisma`: `TaskRun`
+     (`id`, `runId` unique, `projectId`, `userId`,
+     `createdAt`; `@@index([runId])`,
+     `@@index([userId, projectId])`). Migration
+     `20261216184914_add_task_run` applied.
+  2. `POST /api/ai/design` (`app/api/ai/design/route.ts`):
+     validates `prompt`/`roomId`/`projectId` (400),
+     Clerk identity (401), owner-or-collaborator via
+     `getAccessibleProject` (403); triggers
+     `design-agent` with `tasks.trigger<typeof
+     designAgent>` (type-only import), stores
+     `TaskRun`, returns `{ runId }` (201).
+  3. `POST /api/ai/design/token`
+     (`app/api/ai/design/token/route.ts`): validates
+     `runId` (400), Clerk auth (401), `TaskRun` must
+     exist and belong to the caller (else 404); returns
+     `{ token }` from `auth.createPublicToken` scoped to
+     `read.runs: [runId]`.
+  4. `trigger/design-agent.ts`: plain `task` (id
+     `design-agent`, same SDK setup as `example.ts`),
+     payload `{ prompt, roomId }`, logs and echoes it.
+  Verified: SDK trigger → local dev worker →
+  COMPLETED with echoed output; TaskRun stored; scoped
+  token reads the run (200). `npm run build` passes.
+  Note: `trigger.dev dev` needs `--skip-update-check`
+  while `@trigger.dev/react-hooks` is `^4.9.9` (CLI
+  wants exact 4.9.9 pins).
+
+- Trigger.dev installed — `trigger.config.ts`
+  (project `proj_gykfbicafnqpxcyeteyw`, Phantom AI /
+  Regulus org, `dirs: ["trigger"]`, node-24),
+  `@trigger.dev/sdk` + `@trigger.dev/build` 4.9.9.
+  `trigger/example.ts` scaffolded hourly scheduled
+  task, hardened for manual JSON triggers via
+  `new Date()` wraps. MCP server installed
+  project-scope (`.mcp.json`, `.vscode/mcp.json`,
+  `.gemini/settings.json`, dev-only, project ref);
+  agent skills in `.agents/skills` + `.devin/skills`,
+  AGENTS.md TRIGGER.DEV SKILLS block. `.env.local`:
+  `TRIGGER_PROJECT_REF` set, `TRIGGER_SECRET_KEY`
+  empty — create a dev API key (Trigger-only access)
+  in the dashboard when app code starts calling
+  `tasks.trigger()`. Verified end-to-end: CLI
+  `tasks trigger` → local dev worker → COMPLETED.
 
 - `context/current-issues.md` —
   Save button: `components/editor/save-button.tsx`
@@ -580,9 +1054,7 @@ for current goal, give a description of what needs to be done.
 
 ## Open Questions
 
-- `context/architecture.md` is still a template —
-  stack, boundaries, storage model, auth model, and
-  invariants need to be filled in.
+- None.
 
 ## Architecture Decisions
 

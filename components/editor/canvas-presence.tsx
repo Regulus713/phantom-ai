@@ -5,6 +5,7 @@ import Image from "next/image"
 import { useAuth, UserButton } from "@clerk/nextjs"
 import { useOthers } from "@liveblocks/react"
 import { Panel, ViewportPortal } from "@xyflow/react"
+import { Loader2 } from "lucide-react"
 
 const MAX_VISIBLE_AVATARS = 5
 
@@ -26,27 +27,41 @@ function initialsOf(name: string): string {
   return initials ? initials.toUpperCase() : "?"
 }
 
-function CollaboratorAvatar({ other }: { other: PresenceOther }) {
+function CollaboratorAvatar({
+  other,
+  thinking,
+}: {
+  other: PresenceOther
+  thinking?: boolean
+}) {
   const [imageFailed, setImageFailed] = React.useState(false)
 
   return (
     <div
-      className="relative size-7 shrink-0 overflow-hidden rounded-full ring-2 ring-[var(--bg-base)]"
+      className="relative size-7 shrink-0 overflow-visible rounded-full ring-2 ring-[var(--bg-base)]"
       style={{ backgroundColor: other.info.color }}
       title={other.info.name}
     >
-      {other.info.avatar && !imageFailed ? (
-        <Image
-          src={other.info.avatar}
-          alt={other.info.name}
-          width={28}
-          height={28}
-          className="size-full object-cover"
-          onError={() => setImageFailed(true)}
-        />
-      ) : (
-        <span className="flex size-full items-center justify-center text-[10px] font-medium text-white">
-          {initialsOf(other.info.name)}
+      <div className="size-full overflow-hidden rounded-full">
+        {other.info.avatar && !imageFailed ? (
+          <Image
+            src={other.info.avatar}
+            alt={other.info.name}
+            width={28}
+            height={28}
+            className="size-full object-cover"
+            onError={() => setImageFailed(true)}
+          />
+        ) : (
+          <span className="flex size-full items-center justify-center text-[10px] font-medium text-white">
+            {initialsOf(other.info.name)}
+          </span>
+        )}
+      </div>
+      {thinking && (
+        <span className="absolute -right-0.5 -top-0.5 flex size-2.5">
+          <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent-ai opacity-75" />
+          <span className="relative inline-flex size-2.5 rounded-full bg-accent-ai" />
         </span>
       )}
     </div>
@@ -72,6 +87,7 @@ function PresenceAvatars() {
                 <CollaboratorAvatar
                   key={other.connectionId}
                   other={other}
+                  thinking={other.presence.thinking}
                 />
               ))}
               {overflow > 0 && (
@@ -128,13 +144,19 @@ function LiveCursors() {
                 />
               </svg>
               <div
-                className="ml-3 inline-block whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-medium"
+                className="ml-3 inline-flex items-center gap-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-medium"
                 style={{
                   backgroundColor: other.info.color,
                   color: "var(--bg-base)",
                 }}
               >
+                {other.presence.thinking && (
+                  <Loader2 className="size-2.5 animate-spin" />
+                )}
                 {other.info.name}
+                {other.presence.status ? (
+                  <span className="opacity-75"> · {other.presence.status}</span>
+                ) : null}
               </div>
             </div>
           )
