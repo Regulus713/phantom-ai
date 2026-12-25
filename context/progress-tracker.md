@@ -86,6 +86,18 @@ for current goal, give a description of what needs to be done.
   live `flow` documents of two existing project rooms
   (10 nodes/9 edges and 3 nodes/2 edges).
 
+- Vercel build fix (`Module not found: Can't resolve
+  '@/generated/prisma/client'`): `/generated/` is gitignored, so
+  the client only exists if `prisma generate` runs on the build
+  machine. `package.json` `build` is now
+  `prisma generate && next build`, so every build generates the
+  client itself instead of relying on `postinstall`.
+  `prisma.config.ts` reads `process.env.DATABASE_URL` instead of
+  `env("DATABASE_URL")`, which threw during `prisma generate`
+  when the variable was absent (generate needs no database).
+  Verified on a fresh clone with no `generated/` folder:
+  `npm install` and `npm run build` pass.
+
 - `context/feature-specs/29-spec-ui-integration.md` —
   1. `app/api/projects/[projectId]/specs/route.ts` (new):
      thin read-only metadata prerequisite. Feature 29 assumed
