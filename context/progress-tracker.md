@@ -23,6 +23,26 @@ for current goal, give a description of what needs to be done.
 
 ## Completed
 
+- Dev-environment fix for the pg SSL warning reported in
+  `context/current-issues.md` (no code or schema changes):
+  1. Cause: `DATABASE_URL` ended with `sslmode=require`, and
+     `pg-connection-string` v2 (via `pg` v8, used by
+     `@prisma/adapter-pg` in `lib/prisma.ts`) emits a one-time
+     process warning because `require`/`prefer`/`verify-ca` are
+     deprecated aliases for `verify-full`. Next.js dev surfaced
+     the process warning in the overlay as a "Console Error"
+     attributed to `EditorLayout`.
+  2. Fix: `sslmode=require` → `sslmode=verify-full` in `.env`
+     and `.env.local`. Behavior is identical (pg v8 already
+     treats `require` as `verify-full`) and the app is future-
+     proofed for pg v9, where `require` weakens to libpq
+     semantics.
+  Verified: parsing emits zero warnings and a live
+  `SELECT 1` against the database succeeds over `verify-full`.
+  Note: a regenerated Prisma Postgres connection string will
+  ship with `sslmode=require` again; re-apply the edit if the
+  URL is ever rotated.
+
 - `context/feature-specs/29-spec-ui-integration.md` — root-cause
   fix for "Could not load specs.":
   1. Cause: `GET /api/projects/[projectId]/specs` threw
